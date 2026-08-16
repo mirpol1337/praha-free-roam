@@ -425,6 +425,7 @@ const Game = {
         b.x += nx * push * (ma / mt) * 2; b.y += ny * push * (ma / mt) * 2;
         const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
         if (rel < 0) {
+          const aSpeedBefore = a.speed, bSpeedBefore = b.speed;
           const imp = -rel * .9;
           a.vx -= nx * imp * (mb / mt); a.vy -= ny * imp * (mb / mt);
           b.vx += nx * imp * (ma / mt); b.vy += ny * imp * (ma / mt);
@@ -435,7 +436,10 @@ const Game = {
             if (a.driver === 'player' || b.driver === 'player') {
               Render.cam.shake = Math.min(16, dmg * .5);
               this.player.hurt(dmg * .25);
-              a.blame = b.blame = this.time;
+              // only credit/blame the player if they were actually moving before impact —
+              // getting rear-ended while parked shouldn't hand a free bounty kill or crime charge
+              const playerSpeedBefore = a.driver === 'player' ? aSpeedBefore : bSpeedBefore;
+              if (playerSpeedBefore > 3) a.blame = b.blame = this.time;
             }
           }
         }
