@@ -824,6 +824,7 @@ const Render = {
     } else {
       label = 'ZÁVOD · ' + Math.round(d) + ' m';
     }
+    if (m && Game.missionStreak > 0) label += '  ✦' + Game.missionStreak;
     ctx.save();
     ctx.textAlign = 'center';
     ctx.font = '700 13px system-ui,sans-serif';

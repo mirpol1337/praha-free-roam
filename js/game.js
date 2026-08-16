@@ -12,7 +12,7 @@ const Game = {
   vehicles: [], peds: [], bullets: [], particles: [], pickups: [], decals: [],
   toastT: 0, hudT: 0, downT: 0, downKind: '',
   damageFlash: 0, userZoom: 1,
-  mission: null, missionCd: 25,
+  mission: null, missionCd: 25, missionStreak: 0,
   raceGate: null, raceCd: 55,
   _buf: [],
 
@@ -524,7 +524,7 @@ const Game = {
       m.timeLeft -= dt;
       if (m.timeLeft <= 0) { this.failMission('Nestihl jsi závod včas'); return; }
       const cp = m.checkpoints[m.idx];
-      if (dist2(p.vehicle.x, p.vehicle.y, cp.x, cp.y) < 100) this.hitCheckpoint();
+      if (dist2(p.vehicle.x, p.vehicle.y, cp.x, cp.y) < 100) this.hitCheckpoint(cp);
       return;
     }
 
@@ -588,16 +588,17 @@ const Game = {
     this.toast('ZÁVOD! ' + route.length + ' kontrolních bodů — jeď!', 2);
   },
 
-  hitCheckpoint() {
+  hitCheckpoint(cp) {
     const m = this.mission;
     m.idx++;
     if (m.idx >= m.checkpoints.length) {
-      const reward = Math.round(220 + m.total * 1.1 + m.timeLeft * 5);
-      this.player.money += reward;
-      this.toast('Závod dokončen — +' + reward + ' Kč', 2);
+      this.missionBurst(cp.x, cp.y, '#ffd166', true);
+      const reward = this.payoutMission(Math.round(220 + m.total * 1.1 + m.timeLeft * 5));
+      this.toast('Závod dokončen — +' + reward.amount + ' Kč' + reward.suffix, 2);
       this.mission = null;
       this.raceCd = 50 + Math.random() * 30;
     } else {
+      this.missionBurst(cp.x, cp.y, '#3ddc84');
       this.toast('Kontrolní bod ' + m.idx + '/' + m.checkpoints.length, 1.1);
     }
   },
@@ -616,6 +617,7 @@ const Game = {
 
   pickUpFare() {
     const m = this.mission;
+    this.missionBurst(m.ped.x, m.ped.y, '#ffd166');
     this.peds = this.peds.filter(pd => pd !== m.ped);
     const dn = this.ringNode();
     if (!dn) { this.failMission(); return; }
@@ -629,16 +631,27 @@ const Game = {
 
   completeFare() {
     const m = this.mission;
-    this.player.money += m.reward;
-    this.toast('Fára doručena — +' + m.reward + ' Kč', 1.8);
+    this.missionBurst(m.dropX, m.dropY, '#ffd166', true);
+    const reward = this.payoutMission(m.reward);
+    this.toast('Fára doručena — +' + reward.amount + ' Kč' + reward.suffix, 1.8);
     this.mission = null;
     this.missionCd = 12 + Math.random() * 14;
+  },
+
+  /** Applies the streak bonus to a base reward, bumps the streak, and pays the player. */
+  payoutMission(base) {
+    this.missionStreak++;
+    const bonus = Math.min(.5, (this.missionStreak - 1) * .08);
+    const amount = Math.round(base * (1 + bonus));
+    this.player.money += amount;
+    return { amount, suffix: bonus > 0 ? '  (série ' + this.missionStreak + '×)' : '' };
   },
 
   failMission(msg) {
     const m = this.mission;
     if (m && m.type === 'fare' && m.ped && !m.ped.dead) this.peds = this.peds.filter(pd => pd !== m.ped);
     this.mission = null;
+    this.missionStreak = 0;
     if (m && m.type === 'race') this.raceCd = 30 + Math.random() * 20;
     else this.missionCd = 20 + Math.random() * 15;
     if (msg) this.toast(msg, 1.8);
@@ -892,6 +905,15 @@ const Game = {
       this.particles.push(new Particle(x, y, Math.cos(a) * 8, Math.sin(a) * 8, .18, .18,
         '#ffd98a', 'spark', .8, 2));
     }
+  },
+  missionBurst(x, y, color, big) {
+    const n = big ? 24 : 11;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, sp = 4 + Math.random() * (big ? 12 : 7);
+      this.particles.push(new Particle(x, y, Math.cos(a) * sp, Math.sin(a) * sp,
+        .3 + Math.random() * (big ? .4 : .2), .32, color, 'spark', .8, big ? 3.4 : 2.4));
+    }
+    Render.cam.shake = Math.max(Render.cam.shake, big ? 9 : 4.5);
   },
   muzzle(x, y, a) {
     this.particles.push(new Particle(x + Math.cos(a) * .3, y + Math.sin(a) * .3,
