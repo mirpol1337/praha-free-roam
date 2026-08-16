@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Praha 13 — Free Roam</title>
+<link rel="stylesheet" href="css/style.css?v=6">
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<!-- ── HUD ───────────────────────────────────────────────────────────── -->
+<div id="hud">
+  <div id="hud-top-left">
+    <div id="wanted"></div>
+    <div id="bars">
+      <div class="bar"><span class="bar-label">HP</span><div class="bar-track"><i id="bar-health"></i></div></div>
+      <div class="bar"><span class="bar-label">AR</span><div class="bar-track"><i id="bar-armor"></i></div></div>
+    </div>
+    <div id="weapon"><span id="weapon-name">Pěsti</span><span id="weapon-ammo"></span></div>
+  </div>
+
+  <div id="hud-top-right">
+    <div id="money">0 Kč</div>
+    <div id="clock">08:00</div>
+  </div>
+
+  <div id="hud-bottom-left">
+    <canvas id="minimap" width="200" height="200"></canvas>
+    <div id="street">Sluneční náměstí</div>
+  </div>
+
+  <div id="hud-bottom-right">
+    <div id="speedo"><b id="speed-val">0</b><span>km/h</span></div>
+    <div id="vehicle-name"></div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+
+<!-- ── Big map (Tab) ─────────────────────────────────────────────────── -->
+<div id="bigmap" class="overlay hidden">
+  <div class="bigmap-inner">
+    <h2>Praha 13</h2>
+    <div class="bigmap-wrap">
+      <canvas id="bigmap-canvas" width="720" height="720"></canvas>
+    </div>
+    <p class="dim">Tab / M — close</p>
+  </div>
+</div>
+
+<!-- ── Menu ──────────────────────────────────────────────────────────── -->
+<div id="menu" class="overlay">
+  <div class="menu-inner">
+    <h1>PRAHA <span>13</span></h1>
+    <p class="tagline">Isometric free roam across the real Prague 13 — Velká Ohrada,
+      Stodůlky, Lužiny, Nové Butovice &amp; Prokopské údolí</p>
+
+    <div class="controls">
+      <div class="col">
+        <h3>On foot</h3>
+        <ul>
+          <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</li>
+          <li><kbd>Shift</kbd> sprint</li>
+          <li><kbd>F</kbd> / <kbd>Enter</kbd> enter vehicle</li>
+          <li><kbd>Space</kbd> / click shoot</li>
+          <li><kbd>Q</kbd> <kbd>E</kbd> switch weapon</li>
+        </ul>
+      </div>
+      <div class="col">
+        <h3>Driving</h3>
+        <ul>
+          <li><kbd>W</kbd> / <kbd>S</kbd> throttle, brake</li>
+          <li><kbd>A</kbd> / <kbd>D</kbd> steer</li>
+          <li><kbd>Space</kbd> handbrake</li>
+          <li><kbd>H</kbd> horn</li>
+          <li><kbd>F</kbd> get out</li>
+        </ul>
+      </div>
+      <div class="col">
+        <h3>Other</h3>
+        <ul>
+          <li><kbd>Tab</kbd> / <kbd>M</kbd> map</li>
+          <li><kbd>P</kbd> / <kbd>Esc</kbd> pause</li>
+          <li><kbd>+</kbd> <kbd>-</kbd> zoom</li>
+        </ul>
+      </div>
+    </div>
+
+    <button id="btn-start">START</button>
+    <p id="load-status" class="loading">Načítám mapu Prahy 13…</p>
+    <p class="dim small">You start on <b style="color:#ffd166">Petrbokova, Velká Ohrada</b>.
+      Drive into an <b style="color:#ffd166">AUTOSERVIS</b> to lose the cops and respray your car.<br>
+      Streets, building footprints and building heights come from OpenStreetMap — the city is 1:1.<br>
+      Map data © <b>OpenStreetMap</b> contributors, <a href="https://opendatacommons.org/licenses/odbl/"
+      target="_blank" rel="noopener">ODbL</a>.</p>
+  </div>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <div class="menu-inner">
+    <h1 class="small-title">PAUSED</h1>
+    <button id="btn-resume">RESUME</button>
+  </div>
+</div>
+
+<div id="busted" class="overlay hidden">
+  <div class="menu-inner">
+    <h1 id="busted-title" class="small-title">WASTED</h1>
+    <p id="busted-sub" class="dim"></p>
+  </div>
+</div>
+
+<script src="data/prague13.js?v=6"></script>
+<script src="js/util.js?v=6"></script>
+<script src="js/map.js?v=6"></script>
+<script src="js/input.js?v=6"></script>
+<script src="js/entities.js?v=6"></script>
+<script src="js/render.js?v=6"></script>
+<script src="js/game.js?v=6"></script>
+</body>
+</html>

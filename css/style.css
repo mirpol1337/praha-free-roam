@@ -1,0 +1,84 @@
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#12141a}
+body{font-family:"Segoe UI",Roboto,system-ui,sans-serif;color:#e8ecf2;user-select:none;-webkit-user-select:none}
+canvas#game{display:block;width:100vw;height:100vh;image-rendering:auto;cursor:crosshair}
+
+/* ── HUD ───────────────────────────────────────────────────────────── */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+#hud>div{position:absolute}
+#hud-top-left{top:14px;left:14px}
+#hud-top-right{top:14px;right:14px;text-align:right}
+#hud-bottom-left{bottom:14px;left:14px}
+#hud-bottom-right{bottom:14px;right:14px;text-align:right}
+
+#wanted{font-size:26px;letter-spacing:2px;height:32px;color:#ffd166;text-shadow:0 2px 6px #000}
+#wanted i{opacity:.18;font-style:normal}
+#wanted i.on{opacity:1;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+
+#bars{display:flex;flex-direction:column;gap:5px;margin-top:2px}
+.bar{display:flex;align-items:center;gap:6px}
+.bar-label{font-size:10px;font-weight:700;letter-spacing:1px;opacity:.75;width:16px}
+.bar-track{width:168px;height:11px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.18);border-radius:2px;overflow:hidden}
+.bar-track i{display:block;height:100%;width:100%;transition:width .15s}
+#bar-health{background:linear-gradient(90deg,#3ddc84,#8ef0b4)}
+#bar-armor{background:linear-gradient(90deg,#4aa8ff,#9ed2ff)}
+
+#weapon{margin-top:9px;font-size:14px;font-weight:600;text-shadow:0 2px 6px #000}
+#weapon-ammo{margin-left:8px;color:#ffd166}
+
+#money{font-size:30px;font-weight:800;color:#3ddc84;text-shadow:0 2px 8px #000;font-variant-numeric:tabular-nums}
+#clock{font-size:15px;opacity:.7;font-variant-numeric:tabular-nums;margin-top:2px}
+
+#minimap{width:200px;height:200px;border:2px solid rgba(255,255,255,.25);border-radius:6px;
+  background:#0d1016;box-shadow:0 6px 24px rgba(0,0,0,.6)}
+#street{margin-top:6px;font-size:13px;font-weight:600;letter-spacing:.4px;text-shadow:0 2px 6px #000;max-width:220px}
+
+#speedo{font-size:15px;opacity:.9;text-shadow:0 2px 6px #000}
+#speedo b{font-size:40px;font-weight:800;font-variant-numeric:tabular-nums}
+#speedo span{margin-left:5px;opacity:.6}
+#vehicle-name{font-size:12px;opacity:.65;letter-spacing:.5px}
+
+#toast{left:50%;top:16%;transform:translateX(-50%);text-align:center;font-size:19px;font-weight:700;
+  text-shadow:0 3px 10px #000;opacity:0;transition:opacity .3s;max-width:70vw;line-height:1.45}
+#toast.show{opacity:1}
+
+/* ── Overlays ──────────────────────────────────────────────────────── */
+.overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at center,rgba(18,20,26,.86),rgba(8,9,12,.97));backdrop-filter:blur(3px)}
+.overlay.hidden{display:none}
+.menu-inner{text-align:center;padding:26px;max-width:860px}
+.menu-inner h1{font-size:76px;font-weight:900;letter-spacing:8px;line-height:1;
+  background:linear-gradient(180deg,#ffd166,#f4762a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.menu-inner h1 span{-webkit-text-fill-color:#e8ecf2;color:#e8ecf2}
+.menu-inner h1.small-title{font-size:46px;letter-spacing:6px}
+.tagline{margin-top:8px;opacity:.7;font-size:15px}
+.controls{display:flex;gap:34px;justify-content:center;margin:30px 0 24px;text-align:left;flex-wrap:wrap}
+.controls h3{font-size:12px;text-transform:uppercase;letter-spacing:2px;color:#ffd166;margin-bottom:9px}
+.controls ul{list-style:none;font-size:13px;line-height:2}
+kbd{display:inline-block;min-width:20px;text-align:center;padding:1px 5px;margin-right:3px;font-size:11px;
+  background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);border-bottom-width:2px;border-radius:4px;font-family:inherit}
+button{font:inherit;font-weight:800;letter-spacing:3px;font-size:17px;padding:13px 46px;color:#12141a;cursor:pointer;
+  background:linear-gradient(180deg,#ffd166,#f0a33a);border:0;border-radius:6px;box-shadow:0 6px 0 #a86a12}
+button:active{transform:translateY(3px);box-shadow:0 3px 0 #a86a12}
+#menu:not(.ready) #btn-start{opacity:.25;pointer-events:none}
+#menu.ready .loading{display:none}
+.loading{margin-top:16px;font-size:13px;color:#ffd166;letter-spacing:1px}
+.dim{opacity:.55;font-size:13px;margin-top:20px;line-height:1.7}
+.dim.small{font-size:12px}
+
+.bigmap-inner{text-align:center}
+.bigmap-inner h2{font-size:22px;letter-spacing:5px;margin-bottom:12px;color:#ffd166}
+.bigmap-wrap{border:2px solid rgba(255,255,255,.2);border-radius:8px;overflow:hidden;box-shadow:0 12px 50px rgba(0,0,0,.7)}
+#bigmap-canvas{display:block;width:min(78vh,78vw);height:min(78vh,78vw);background:#0d1016}
+
+@media (max-width:760px){
+  .menu-inner h1{font-size:52px}
+  .controls{gap:20px}
+  #minimap{width:130px;height:130px}
+  #money{font-size:22px}
+  #speedo b{font-size:28px}
+}
+
+.dim a{color:#ffd166;text-decoration:none;border-bottom:1px dotted rgba(255,209,102,.5)}
+.dim a:hover{border-bottom-style:solid}
