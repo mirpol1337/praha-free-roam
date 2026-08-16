@@ -729,12 +729,31 @@ const Render = {
     return { x: m.dropX, y: m.dropY };
   },
 
+  /** Closest still-alive bounty target to the player — the wave's current objective. */
+  nearestBountyTarget() {
+    const m = Game.mission;
+    if (!m || m.type !== 'bounty') return null;
+    const alive = m.targets.filter(t => !t.dead);
+    if (!alive.length) return null;
+    const p = Game.player;
+    const px = p.vehicle ? p.vehicle.x : p.x, py = p.vehicle ? p.vehicle.y : p.y;
+    let best = alive[0], bd = dist2(alive[0].x, alive[0].y, px, py);
+    for (const t of alive) {
+      const d = dist2(t.x, t.y, px, py);
+      if (d < bd) { bd = d; best = t; }
+    }
+    return best;
+  },
+
   /** Any current objective, including the pickup-phase fare — used by the compass and minimap. */
   missionBlipPos() {
     const m = Game.mission;
     if (!m) return null;
     if (m.type === 'race') return m.checkpoints[m.idx];
-    if (m.type === 'bounty') return m.target.dead ? null : { x: m.target.x, y: m.target.y };
+    if (m.type === 'bounty') {
+      const t = this.nearestBountyTarget();
+      return t ? { x: t.x, y: t.y } : null;
+    }
     return m.phase === 'pickup' ? { x: m.ped.x, y: m.ped.y } : { x: m.dropX, y: m.dropY };
   },
 
@@ -825,6 +844,8 @@ const Render = {
     const m = Game.mission;
     const gate = Game.raceGate;
     if (!m && !gate) return;
+    const bountyTarget = m && m.type === 'bounty' ? this.nearestBountyTarget() : null;
+    if (m && m.type === 'bounty' && !bountyTarget) return;   // resolving this frame, nothing to point at
     const ctx = this.ctx;
     const p = Game.player;
     const px = p.vehicle ? p.vehicle.x : p.x, py = p.vehicle ? p.vehicle.y : p.y;
@@ -834,7 +855,7 @@ const Render = {
       const cp = m.checkpoints[m.idx];
       tx = cp.x; ty = cp.y; col = '#3ddc84';
     } else if (m && m.type === 'bounty') {
-      tx = m.target.x; ty = m.target.y; col = '#ff5a52';
+      tx = bountyTarget.x; ty = bountyTarget.y; col = '#ff5a52';
     } else if (m) {
       tx = m.phase === 'pickup' ? m.ped.x : m.dropX;
       ty = m.phase === 'pickup' ? m.ped.y : m.dropY;
@@ -868,7 +889,8 @@ const Render = {
       label = 'ZÁVOD ' + (m.idx + 1) + '/' + m.checkpoints.length + ' · ' + Math.round(d) + ' m · ' + Math.max(0, timeLeft | 0) + ' s';
     } else if (m && m.type === 'bounty') {
       timeLeft = m.timeLeft;
-      label = 'BOUNTY · ' + Math.round(d) + ' m · ' + Math.max(0, timeLeft | 0) + ' s';
+      label = (m.targets.length > 1 ? 'BOUNTY ' + m.targets.length + '× · ' : 'BOUNTY · ')
+        + Math.round(d) + ' m · ' + Math.max(0, timeLeft | 0) + ' s';
     } else if (m) {
       timeLeft = m.phase === 'pickup' ? m.waitT : m.timeLeft;
       label = (m.phase === 'pickup' ? 'ZÁKAZNÍK · ' : 'CÍL · ') + Math.round(d) + ' m · ' + Math.max(0, timeLeft | 0) + ' s';

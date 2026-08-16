@@ -532,12 +532,22 @@ const Game = {
 
     if (m.type === 'bounty') {
       m.timeLeft -= dt;
-      if (m.target.dead) {
-        if (this.time - m.target.blame < 8) this.completeBounty();
-        else this.failMission('Bounty zničil někdo jiný');
+      for (let i = m.targets.length - 1; i >= 0; i--) {
+        const t = m.targets[i];
+        if (!t.dead) continue;
+        if (this.time - t.blame < 8) {
+          const amount = 180 + Math.round(Math.random() * 220);
+          m.earned += amount;
+          this.missionBurst(t.x, t.y, '#ff5a52', true);
+          this.floatText(t.x, t.y, '+' + amount + ' Kč', '#ff5a52');
+        } else t.bounty = false;
+        m.targets.splice(i, 1);
+      }
+      if (m.targets.length === 0) {
+        if (m.earned > 0) this.completeBounty(); else this.failMission('Bounty zmizel beze stopy');
         return;
       }
-      if (m.timeLeft <= 0) { this.failMission('Bounty ti utekl'); return; }
+      if (m.timeLeft <= 0) { this.failMission(m.earned > 0 ? 'Zbytek bounty ti utekl' : 'Bounty ti utekl'); return; }
       return;
     }
 
@@ -630,27 +640,31 @@ const Game = {
   offerBounty() {
     const p = this.player;
     const px = p.vehicle ? p.vehicle.x : p.x, py = p.vehicle ? p.vehicle.y : p.y;
-    let best = null, bd = Infinity;
+    const cands = [];
     for (const v of this.vehicles) {
       if (v.dead || !v.ai || !this.BOUNTY_TYPES[v.type] || v === p.vehicle) continue;
       const d2 = dist2(v.x, v.y, px, py);
-      if (d2 < 40 * 40 || d2 > 170 * 170 || d2 >= bd) continue;
-      bd = d2; best = v;
+      if (d2 < 40 * 40 || d2 > 170 * 170) continue;
+      cands.push(v);
     }
-    if (!best) return;
-    best.bounty = true;
-    this.mission = { type: 'bounty', target: best, timeLeft: 45 };
-    this.toast('BOUNTY: ' + best.def.name + ' — znič ho, než uteče!', 2.4);
+    if (!cands.length) return;
+    for (let i = cands.length - 1; i > 0; i--) {
+      const j = (Math.random() * (i + 1)) | 0;
+      [cands[i], cands[j]] = [cands[j], cands[i]];
+    }
+    const n = Math.min(cands.length, 1 + ((Math.random() * 3) | 0));   // 1–3 targets: solo or a wave
+    const targets = cands.slice(0, n);
+    for (const t of targets) t.bounty = true;
+    this.mission = { type: 'bounty', targets, timeLeft: 45 + (n - 1) * 20, earned: 0 };
+    this.toast(n > 1
+      ? 'BOUNTY VLNA: ' + n + ' aut — znič je, než utečou!'
+      : 'BOUNTY: ' + targets[0].def.name + ' — znič ho, než uteče!', 2.4);
   },
 
   completeBounty() {
     const m = this.mission;
-    const x = m.target.x, y = m.target.y;
-    m.target.bounty = false;
-    this.missionBurst(x, y, '#ff5a52', true);
-    const reward = this.payoutMission(180 + Math.round(Math.random() * 220));
-    this.floatText(x, y, '+' + reward.amount + ' Kč', '#ff5a52');
-    this.toast('Bounty zničen — +' + reward.amount + ' Kč' + reward.suffix, 1.8);
+    const reward = this.payoutMission(m.earned);
+    this.toast('Bounty splněn — +' + reward.amount + ' Kč' + reward.suffix, 1.8);
     this.mission = null;
     this.bountyCd = 40 + Math.random() * 30;
   },
@@ -706,11 +720,11 @@ const Game = {
       let fx = null, fy = null;
       if (m.type === 'fare') { fx = m.phase === 'pickup' ? m.ped.x : m.dropX; fy = m.phase === 'pickup' ? m.ped.y : m.dropY; }
       else if (m.type === 'race') { fx = m.checkpoints[m.idx].x; fy = m.checkpoints[m.idx].y; }
-      else if (m.type === 'bounty') { fx = m.target.x; fy = m.target.y; }
+      else if (m.type === 'bounty' && m.targets.length) { fx = m.targets[0].x; fy = m.targets[0].y; }
       if (fx !== null) this.missionBurst(fx, fy, '#8a8f98');
     }
     if (m && m.type === 'fare' && m.ped && !m.ped.dead) this.peds = this.peds.filter(pd => pd !== m.ped);
-    if (m && m.type === 'bounty' && m.target) m.target.bounty = false;
+    if (m && m.type === 'bounty') for (const t of m.targets) if (!t.dead) t.bounty = false;
     this.mission = null;
     this.missionStreak = 0;
     if (m && m.type === 'race') this.raceCd = 30 + Math.random() * 20;
@@ -903,7 +917,7 @@ const Game = {
 
     this.vehicles = this.vehicles.filter(v => {
       if (v === p.vehicle) return true;
-      if (this.mission && this.mission.type === 'bounty' && v === this.mission.target && !v.dead) return true;
+      if (this.mission && this.mission.type === 'bounty' && !v.dead && this.mission.targets.includes(v)) return true;
       if (v.dead && v.burning <= 0) return false;
       return dist2(v.x, v.y, x, y) < DESPAWN * DESPAWN;
     });
