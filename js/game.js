@@ -14,6 +14,7 @@ const Game = {
   damageFlash: 0, userZoom: 1,
   mission: null, missionCd: 25, missionStreak: 0,
   raceGate: null, raceCd: 55,
+  bountyCd: 65,
   _buf: [],
 
   /* ── boot ──────────────────────────────────────────────────────────── */
@@ -371,7 +372,7 @@ const Game = {
       if (pd.dead) continue;
       if (dist2(fx, fy, pd.x, pd.y) < 4) { ahead = true; break; }
     }
-    const cruise = Math.min(v.def.max * .55, 13);
+    const cruise = v.bounty ? Math.min(v.def.max * .82, 22) : Math.min(v.def.max * .55, 13);
     v.throttle = (!ahead && v.speed < cruise && Math.abs(diff) < 1.1) ? 1 : 0;
     v.brake = (ahead || Math.abs(diff) > 1.4) ? 1 : 0;
 
@@ -506,10 +507,11 @@ const Game = {
     if (pos) this.peds.push(new Ped(pos.x, pos.y, 'cop'));
   },
 
-  /* ── missions: taxi fares & street races ─────────────────────────────── */
+  /* ── missions: taxi fares, street races & bounties ───────────────────── */
   updateMissions(dt) {
     if (this.state !== 'playing') return;
     this.updateRaceGate(dt);
+    this.updateBountyOffer(dt);
 
     const m = this.mission;
     if (!m) {
@@ -525,6 +527,17 @@ const Game = {
       if (m.timeLeft <= 0) { this.failMission('Nestihl jsi závod včas'); return; }
       const cp = m.checkpoints[m.idx];
       if (dist2(p.vehicle.x, p.vehicle.y, cp.x, cp.y) < 100) this.hitCheckpoint(cp);
+      return;
+    }
+
+    if (m.type === 'bounty') {
+      m.timeLeft -= dt;
+      if (m.target.dead) {
+        if (this.time - m.target.blame < 8) this.completeBounty();
+        else this.failMission('Bounty zničil někdo jiný');
+        return;
+      }
+      if (m.timeLeft <= 0) { this.failMission('Bounty ti utekl'); return; }
       return;
     }
 
@@ -603,6 +616,42 @@ const Game = {
     }
   },
 
+  /* ── bounties: chase down a marked car before it gets away ──────────── */
+  BOUNTY_TYPES: { sedan: 1, hatch: 1, old: 1, sport: 1, taxi: 1 },
+
+  updateBountyOffer(dt) {
+    if (this.mission) return;
+    this.bountyCd -= dt;
+    if (this.bountyCd <= 0) { this.bountyCd = 60 + Math.random() * 40; this.offerBounty(); }
+  },
+
+  offerBounty() {
+    const p = this.player;
+    const px = p.vehicle ? p.vehicle.x : p.x, py = p.vehicle ? p.vehicle.y : p.y;
+    let best = null, bd = Infinity;
+    for (const v of this.vehicles) {
+      if (v.dead || !v.ai || !this.BOUNTY_TYPES[v.type] || v === p.vehicle) continue;
+      const d2 = dist2(v.x, v.y, px, py);
+      if (d2 < 40 * 40 || d2 > 170 * 170 || d2 >= bd) continue;
+      bd = d2; best = v;
+    }
+    if (!best) return;
+    best.bounty = true;
+    this.mission = { type: 'bounty', target: best, timeLeft: 45 };
+    this.toast('BOUNTY: ' + best.def.name + ' — znič ho, než uteče!', 2.4);
+  },
+
+  completeBounty() {
+    const m = this.mission;
+    const x = m.target.x, y = m.target.y;
+    m.target.bounty = false;
+    this.missionBurst(x, y, '#ff5a52', true);
+    const reward = this.payoutMission(180 + Math.round(Math.random() * 220));
+    this.toast('Bounty zničen — +' + reward.amount + ' Kč' + reward.suffix, 1.8);
+    this.mission = null;
+    this.bountyCd = 40 + Math.random() * 30;
+  },
+
   offerFare() {
     const n = this.ringNode();
     if (!n) return;
@@ -650,9 +699,11 @@ const Game = {
   failMission(msg) {
     const m = this.mission;
     if (m && m.type === 'fare' && m.ped && !m.ped.dead) this.peds = this.peds.filter(pd => pd !== m.ped);
+    if (m && m.type === 'bounty' && m.target) m.target.bounty = false;
     this.mission = null;
     this.missionStreak = 0;
     if (m && m.type === 'race') this.raceCd = 30 + Math.random() * 20;
+    else if (m && m.type === 'bounty') this.bountyCd = 35 + Math.random() * 20;
     else this.missionCd = 20 + Math.random() * 15;
     if (msg) this.toast(msg, 1.8);
   },
@@ -841,6 +892,7 @@ const Game = {
 
     this.vehicles = this.vehicles.filter(v => {
       if (v === p.vehicle) return true;
+      if (this.mission && this.mission.type === 'bounty' && v === this.mission.target && !v.dead) return true;
       if (v.dead && v.burning <= 0) return false;
       return dist2(v.x, v.y, x, y) < DESPAWN * DESPAWN;
     });

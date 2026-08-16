@@ -460,6 +460,27 @@ const Render = {
       ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(X, Y, 3.5, 0, TAU); ctx.fill(); ctx.stroke();
     }
+
+    // bounty target — a pulsing red ring and a warning mark over the roof
+    if (v.bounty) {
+      const t = Game.time;
+      const X0 = this.sx(v.x, v.y), Y0 = this.sy(v.x, v.y, 0);
+      const pulse = 1 + Math.sin(t * 4) * .15;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,90,82,.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(X0, Y0, 1.3 * this.cam.zoom * pulse, 1.3 * this.cam.zoom * ISO_TILT * pulse, 0, 0, TAU);
+      ctx.stroke();
+      ctx.fillStyle = '#ff5a52';
+      ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 3;
+      ctx.font = '800 20px system-ui,sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const iy = this.sy(v.x, v.y, cabTop + 1.6 + Math.sin(t * 3) * .15);
+      ctx.strokeText('!', X0, iy);
+      ctx.fillText('!', X0, iy);
+      ctx.restore();
+    }
   },
 
   /* ── people ────────────────────────────────────────────────────────── */
@@ -697,11 +718,12 @@ const Render = {
   },
 
   /* ── mission markers ───────────────────────────────────────────────── */
-  /** Ground beacon target — only where a beacon should actually render (not the pickup ped). */
+  /** Ground beacon target — only where a beacon should actually render (not a moving ped/car). */
   missionBeaconPos() {
     const m = Game.mission;
     if (!m) return null;
     if (m.type === 'race') return m.checkpoints[m.idx];
+    if (m.type === 'bounty') return null;
     if (m.phase !== 'dropoff') return null;
     return { x: m.dropX, y: m.dropY };
   },
@@ -711,6 +733,7 @@ const Render = {
     const m = Game.mission;
     if (!m) return null;
     if (m.type === 'race') return m.checkpoints[m.idx];
+    if (m.type === 'bounty') return m.target.dead ? null : { x: m.target.x, y: m.target.y };
     return m.phase === 'pickup' ? { x: m.ped.x, y: m.ped.y } : { x: m.dropX, y: m.dropY };
   },
 
@@ -789,6 +812,8 @@ const Render = {
     if (m && m.type === 'race') {
       const cp = m.checkpoints[m.idx];
       tx = cp.x; ty = cp.y; col = '#3ddc84';
+    } else if (m && m.type === 'bounty') {
+      tx = m.target.x; ty = m.target.y; col = '#ff5a52';
     } else if (m) {
       tx = m.phase === 'pickup' ? m.ped.x : m.dropX;
       ty = m.phase === 'pickup' ? m.ped.y : m.dropY;
@@ -818,6 +843,8 @@ const Render = {
     const d = dist(px, py, tx, ty);
     if (m && m.type === 'race') {
       label = 'ZÁVOD ' + (m.idx + 1) + '/' + m.checkpoints.length + ' · ' + Math.round(d) + ' m · ' + Math.max(0, m.timeLeft | 0) + ' s';
+    } else if (m && m.type === 'bounty') {
+      label = 'BOUNTY · ' + Math.round(d) + ' m · ' + Math.max(0, m.timeLeft | 0) + ' s';
     } else if (m) {
       label = (m.phase === 'pickup' ? 'ZÁKAZNÍK · ' : 'CÍL · ') + Math.round(d) + ' m'
         + (m.phase === 'dropoff' ? '  ·  ' + Math.max(0, m.timeLeft | 0) + ' s' : '');
@@ -903,7 +930,8 @@ const Render = {
     }
     const tp = this.missionBlipPos();
     if (tp) {
-      g.fillStyle = Game.mission.type === 'fare' && Game.mission.phase === 'pickup' ? '#ffd166' : '#3ddc84';
+      g.fillStyle = Game.mission.type === 'bounty' ? '#ff5a52'
+        : Game.mission.type === 'fare' && Game.mission.phase === 'pickup' ? '#ffd166' : '#3ddc84';
       g.beginPath(); g.arc(mx(tp.x), my(tp.y), 4, 0, TAU); g.fill();
     }
     g.translate(S / 2, S / 2);
