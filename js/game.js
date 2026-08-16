@@ -898,7 +898,7 @@ const Game = {
     });
     this.peds = this.peds.filter(pd => {
       if (pd.dead && pd.deadT > 22) return false;
-      if (this.mission && pd === this.mission.ped) return true;
+      if (this.mission && this.mission.type === 'fare' && pd === this.mission.ped) return true;
       return dist2(pd.x, pd.y, x, y) < DESPAWN * DESPAWN;
     });
     this.pickups = this.pickups.filter(pk => !(pk.dropped && dist2(pk.x, pk.y, x, y) > DESPAWN * DESPAWN));
