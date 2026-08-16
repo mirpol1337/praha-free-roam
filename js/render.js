@@ -762,11 +762,27 @@ const Render = {
     return m.phase === 'pickup' ? { x: m.ped.x, y: m.ped.y } : { x: m.dropX, y: m.dropY };
   },
 
+  /**
+   * Single source of truth for "what color represents this objective" — the compass
+   * arrow, minimap dot, and race gate marker all defer to this instead of each
+   * re-implementing the same type/golden/vip lookup.
+   * Accepts either a Game.mission object or a Game.raceGate object (the gate has no
+   * .type field, which is exactly how the two are told apart here).
+   */
+  missionColor(m) {
+    if (!m) return null;
+    if (!m.type) return m.golden ? '#ffd700' : '#ffd166';           // race gate
+    if (m.type === 'race') return m.golden ? '#ffd700' : '#3ddc84';
+    if (m.type === 'bounty') return m.golden ? '#ffd700' : '#ff5a52';
+    if (m.phase === 'pickup') return m.vip ? '#b565f0' : '#ffd166'; // fare
+    return '#3ddc84';                                                // fare dropoff
+  },
+
   drawRaceGate() {
     const g = Game.raceGate;
     if (!g) return;
     const ctx = this.ctx, t = Game.time;
-    const col = g.golden ? '#ffd700' : '#ffd166';
+    const col = this.missionColor(g);
 
     this.setWorldTransform(0);
     ctx.save();
@@ -853,25 +869,14 @@ const Render = {
     const m = Game.mission;
     const gate = Game.raceGate;
     if (!m && !gate) return;
-    const bountyTarget = m && m.type === 'bounty' ? this.nearestBountyTarget() : null;
-    if (m && m.type === 'bounty' && !bountyTarget) return;   // resolving this frame, nothing to point at
+    const blip = m ? this.missionBlipPos() : gate;
+    if (!blip) return;   // e.g. a bounty wave resolving this frame with nothing left alive to point at
     const ctx = this.ctx;
     const p = Game.player;
     const px = p.vehicle ? p.vehicle.x : p.x, py = p.vehicle ? p.vehicle.y : p.y;
 
-    let tx, ty, col, label;
-    if (m && m.type === 'race') {
-      const cp = m.checkpoints[m.idx];
-      tx = cp.x; ty = cp.y; col = m.golden ? '#ffd700' : '#3ddc84';
-    } else if (m && m.type === 'bounty') {
-      tx = bountyTarget.x; ty = bountyTarget.y; col = m.golden ? '#ffd700' : '#ff5a52';
-    } else if (m) {
-      tx = m.phase === 'pickup' ? m.ped.x : m.dropX;
-      ty = m.phase === 'pickup' ? m.ped.y : m.dropY;
-      col = m.phase === 'pickup' ? (m.vip ? '#b565f0' : '#ffd166') : '#3ddc84';
-    } else {
-      tx = gate.x; ty = gate.y; col = gate.golden ? '#ffd700' : '#ffd166';
-    }
+    const tx = blip.x, ty = blip.y, col = this.missionColor(m || gate);
+    let label;
 
     const dx = this.sx(tx, ty) - this.w / 2;
     const dy = this.sy(tx, ty, 0) - this.h / 2;
@@ -988,16 +993,14 @@ const Render = {
     }
     if (Game.raceGate) {
       const gt = Game.raceGate;
-      g.fillStyle = gt.golden ? '#ffd700' : '#ffd166';
+      g.fillStyle = this.missionColor(gt);
       g.beginPath();
       g.moveTo(mx(gt.x) - 4, my(gt.y)); g.lineTo(mx(gt.x) + 4, my(gt.y) - 4); g.lineTo(mx(gt.x) + 4, my(gt.y) + 4);
       g.closePath(); g.fill();
     }
     const tp = this.missionBlipPos();
     if (tp) {
-      g.fillStyle = Game.mission.type === 'bounty' ? (Game.mission.golden ? '#ffd700' : '#ff5a52')
-        : Game.mission.type === 'race' ? (Game.mission.golden ? '#ffd700' : '#3ddc84')
-        : Game.mission.type === 'fare' && Game.mission.phase === 'pickup' ? (Game.mission.vip ? '#b565f0' : '#ffd166') : '#3ddc84';
+      g.fillStyle = this.missionColor(Game.mission);
       g.beginPath(); g.arc(mx(tp.x), my(tp.y), 4, 0, TAU); g.fill();
     }
     g.translate(S / 2, S / 2);
