@@ -574,10 +574,10 @@ const Game = {
     this.toast('V okolí je ZÁVOD — najeď do brány a odstartuj', 2.4);
   },
 
-  buildRaceRoute(startNode) {
+  buildRaceRoute(startNode, count) {
     const route = [];
     let cur = startNode, prev = null;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < count; i++) {
       const hops = 3 + ((Math.random() * 3) | 0);
       for (let h = 0; h < hops; h++) {
         const nbs = cur.nb.filter(n => n !== prev);
@@ -593,7 +593,8 @@ const Game = {
   startRace() {
     const gate = this.raceGate;
     this.raceGate = null;
-    const route = this.buildRaceRoute(gate.node);
+    const count = 3 + ((Math.random() * 5) | 0);   // 3–7 checkpoints: short sprint or long circuit
+    const route = this.buildRaceRoute(gate.node, count);
     if (route.length < 3) { this.raceCd = 20; return; }
     let total = dist(gate.x, gate.y, route[0].x, route[0].y);
     for (let i = 1; i < route.length; i++) total += dist(route[i - 1].x, route[i - 1].y, route[i].x, route[i].y);
