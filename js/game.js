@@ -741,9 +741,12 @@ const Game = {
     this.missionsCompleted++;
     if (this.missionStreak > this.bestStreak) this.bestStreak = this.missionStreak;
     const bonus = Math.min(.5, (this.missionStreak - 1) * .08);
-    const amount = Math.round(base * (1 + bonus));
+    const milestone = this.missionsCompleted % 5 === 0;
+    const amount = Math.round(base * (1 + bonus)) + (milestone ? 250 : 0);
     this.player.money += amount;
-    return { amount, suffix: bonus > 0 ? '  (série ' + this.missionStreak + '×)' : '' };
+    const suffix = (bonus > 0 ? '  (série ' + this.missionStreak + '×)' : '')
+      + (milestone ? '  ✦ MILNÍK ' + this.missionsCompleted + '! +250 Kč' : '');
+    return { amount, suffix };
   },
 
   failMission(msg) {
