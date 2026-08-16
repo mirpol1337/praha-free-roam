@@ -440,6 +440,9 @@ const Game = {
           b.vx += nx * imp * (ma / mt); b.vy += ny * imp * (ma / mt);
           const dmg = Math.abs(rel) * 1.5;
           if (dmg > 3) {
+            // a real hit, not a graze — keep it out of near-miss credit for a moment even as
+            // the cars separate post-impact with leftover tangential speed
+            a.collideCd = b.collideCd = .6;
             a.damage(dmg * (mb / mt) * 2);
             b.damage(dmg * (ma / mt) * 2);
             if (a.driver === 'player' || b.driver === 'player') {
@@ -468,9 +471,9 @@ const Game = {
   checkNearMiss(dt) {
     if (this.nearMissCd > 0) { this.nearMissCd -= dt; return; }
     const v = this.player.vehicle;
-    if (!v || v.speed < 6) return;
+    if (!v || v.speed < 6 || v.collideCd > 0) return;
     for (const o of this.vehicles) {
-      if (o === v || o.dead) continue;
+      if (o === v || o.dead || o.collideCd > 0) continue;
       const gap = dist(v.x, v.y, o.x, o.y) - (v.l * .42 + o.l * .42);
       if (gap <= 0 || gap > 1.3) continue;
       const relSpeed = Math.hypot(v.vx - o.vx, v.vy - o.vy);

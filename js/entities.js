@@ -46,6 +46,7 @@ class Vehicle {
     this.node = null; this.prev = null;
     this.stuck = 0; this.honk = 0;
     this.blame = -99;                 // when the player last damaged this car
+    this.collideCd = 0;               // brief window after a real hit — excludes it from near-miss credit
     this.siren = typeKey === 'police' || typeKey === 'ambo';
     this.sirenOn = false;
     this.lightPhase = Math.random() * TAU;
@@ -128,6 +129,7 @@ class Vehicle {
       }
     }
     if (this.honk > 0) this.honk -= dt;
+    if (this.collideCd > 0) this.collideCd -= dt;
   }
 
   damage(n, byPlayer) {
