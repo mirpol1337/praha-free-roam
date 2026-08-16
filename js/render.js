@@ -457,7 +457,7 @@ const Render = {
     // passenger aboard — a small bobbing marker over the roof
     if (v.driver === 'player' && Game.mission && Game.mission.phase === 'dropoff') {
       const X = this.sx(v.x, v.y), Y = this.sy(v.x, v.y, cabTop + 1.1 + Math.sin(Game.time * 3) * .15);
-      ctx.fillStyle = '#ffd166';
+      ctx.fillStyle = Game.mission.vip ? '#b565f0' : '#ffd166';
       ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(X, Y, 3.5, 0, TAU); ctx.fill(); ctx.stroke();
     }
@@ -552,21 +552,23 @@ const Render = {
     }
     if (p.kind === 'fare' && !p.dead) {
       const ctx = this.ctx, z = this.cam.zoom, t = Game.time;
+      const col = p.vip ? '#b565f0' : '#ffd166';
       const X = this.sx(p.x, p.y), Y = this.sy(p.x, p.y, 0);
       const pulse = 1 + Math.sin(t * 4) * .15;
       ctx.save();
-      ctx.strokeStyle = 'rgba(255,209,102,.85)';
+      ctx.strokeStyle = p.vip ? 'rgba(181,101,240,.85)' : 'rgba(255,209,102,.85)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.ellipse(X, Y, 1.1 * z * pulse, 1.1 * z * ISO_TILT * pulse, 0, 0, TAU);
       ctx.stroke();
-      ctx.fillStyle = '#ffd166';
+      ctx.fillStyle = col;
       ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 3;
       ctx.font = '800 20px system-ui,sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const iy = this.sy(p.x, p.y, 2.3 + Math.sin(t * 3) * .15);
-      ctx.strokeText('?', X, iy);
-      ctx.fillText('?', X, iy);
+      const icon = p.vip ? '$' : '?';
+      ctx.strokeText(icon, X, iy);
+      ctx.fillText(icon, X, iy);
       ctx.restore();
     }
   },
@@ -862,7 +864,7 @@ const Render = {
     } else if (m) {
       tx = m.phase === 'pickup' ? m.ped.x : m.dropX;
       ty = m.phase === 'pickup' ? m.ped.y : m.dropY;
-      col = m.phase === 'pickup' ? '#ffd166' : '#3ddc84';
+      col = m.phase === 'pickup' ? (m.vip ? '#b565f0' : '#ffd166') : '#3ddc84';
     } else {
       tx = gate.x; ty = gate.y; col = '#ffd166';
     }
@@ -897,7 +899,8 @@ const Render = {
         + Math.round(d) + ' m · ' + Math.max(0, timeLeft | 0) + ' s';
     } else if (m) {
       timeLeft = m.phase === 'pickup' ? m.waitT : m.timeLeft;
-      label = (m.phase === 'pickup' ? 'ZÁKAZNÍK · ' : 'CÍL · ') + Math.round(d) + ' m · ' + Math.max(0, timeLeft | 0) + ' s';
+      const fareName = m.phase === 'pickup' ? (m.vip ? 'VIP ZÁKAZNÍK' : 'ZÁKAZNÍK') : 'CÍL';
+      label = fareName + ' · ' + Math.round(d) + ' m · ' + Math.max(0, timeLeft | 0) + ' s';
     } else {
       label = 'ZÁVOD · ' + Math.round(d) + ' m';
     }
@@ -988,7 +991,7 @@ const Render = {
     const tp = this.missionBlipPos();
     if (tp) {
       g.fillStyle = Game.mission.type === 'bounty' ? (Game.mission.golden ? '#ffd700' : '#ff5a52')
-        : Game.mission.type === 'fare' && Game.mission.phase === 'pickup' ? '#ffd166' : '#3ddc84';
+        : Game.mission.type === 'fare' && Game.mission.phase === 'pickup' ? (Game.mission.vip ? '#b565f0' : '#ffd166') : '#3ddc84';
       g.beginPath(); g.arc(mx(tp.x), my(tp.y), 4, 0, TAU); g.fill();
     }
     g.translate(S / 2, S / 2);

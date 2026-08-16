@@ -690,30 +690,33 @@ const Game = {
     for (let i = 0; i < 10 && World.isSolid(x, y); i++) { x += 1.5; y += 1.5; }
     if (World.isSolid(x, y)) return;
     const ped = new Ped(x, y, 'fare');
+    const vip = Math.random() < .12;                   // rare jackpot fare, mirrors golden bounty
+    ped.vip = vip;
     this.peds.push(ped);
-    this.mission = { type: 'fare', phase: 'pickup', ped, waitT: 45 };
-    this.toast('Volá zákazník — najdi ho a nastup do auta', 2.4);
+    this.mission = { type: 'fare', phase: 'pickup', ped, waitT: 45, vip };
+    this.toast(vip ? 'VIP zákazník volá — velké spropitné, najdi ho rychle!' : 'Volá zákazník — najdi ho a nastup do auta', 2.4);
   },
 
   pickUpFare() {
     const m = this.mission;
-    this.missionBurst(m.ped.x, m.ped.y, '#ffd166');
+    this.missionBurst(m.ped.x, m.ped.y, m.vip ? '#b565f0' : '#ffd166');
     this.peds = this.peds.filter(pd => pd !== m.ped);
     const dn = this.ringNode();
     if (!dn) { this.failMission(); return; }
     const d = dist(this.player.vehicle.x, this.player.vehicle.y, dn.x, dn.y);
     m.dropX = dn.x; m.dropY = dn.y;
-    m.reward = Math.round(100 + d * 2.4);
+    m.reward = Math.round((100 + d * 2.4) * (m.vip ? 1.8 : 1));
     m.timeLeft = 15 + d * .14;
     m.phase = 'dropoff';
-    this.toast('Vez zákazníka na ' + streetNameAt(dn.x, dn.y) + '\n+' + m.reward + ' Kč', 2.6);
+    this.toast((m.vip ? 'VIP jízda na ' : 'Vez zákazníka na ') + streetNameAt(dn.x, dn.y) + '\n+' + m.reward + ' Kč', 2.6);
   },
 
   completeFare() {
     const m = this.mission;
-    this.missionBurst(m.dropX, m.dropY, '#ffd166', true);
+    const col = m.vip ? '#b565f0' : '#ffd166';
+    this.missionBurst(m.dropX, m.dropY, col, true);
     const reward = this.payoutMission(m.reward);
-    this.floatText(m.dropX, m.dropY, '+' + reward.amount + ' Kč', '#ffd166');
+    this.floatText(m.dropX, m.dropY, '+' + reward.amount + ' Kč', col);
     this.toast('Fára doručena — +' + reward.amount + ' Kč' + reward.suffix, 1.8);
     this.mission = null;
     this.missionCd = 12 + Math.random() * 14;
