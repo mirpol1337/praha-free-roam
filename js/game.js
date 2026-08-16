@@ -421,8 +421,11 @@ const Game = {
         const nx = dx / d, ny = dy / d;
         const push = (rr - d) * .5;
         const ma = a.def.mass, mb = b.def.mass, mt = ma + mb;
-        a.x -= nx * push * (mb / mt) * 2; a.y -= ny * push * (mb / mt) * 2;
-        b.x += nx * push * (ma / mt) * 2; b.y += ny * push * (ma / mt) * 2;
+        // separate them apart, but never push a car through solid geometry to do it
+        const aNewX = a.x - nx * push * (mb / mt) * 2, aNewY = a.y - ny * push * (mb / mt) * 2;
+        const bNewX = b.x + nx * push * (ma / mt) * 2, bNewY = b.y + ny * push * (ma / mt) * 2;
+        if (!a.blockedAt(aNewX, aNewY)) { a.x = aNewX; a.y = aNewY; }
+        if (!b.blockedAt(bNewX, bNewY)) { b.x = bNewX; b.y = bNewY; }
         const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
         if (rel < 0) {
           const aSpeedBefore = a.speed, bSpeedBefore = b.speed;
