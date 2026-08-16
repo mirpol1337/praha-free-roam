@@ -841,21 +841,31 @@ const Render = {
     }
 
     const d = dist(px, py, tx, ty);
+    let timeLeft = null;
     if (m && m.type === 'race') {
-      label = 'ZÁVOD ' + (m.idx + 1) + '/' + m.checkpoints.length + ' · ' + Math.round(d) + ' m · ' + Math.max(0, m.timeLeft | 0) + ' s';
+      timeLeft = m.timeLeft;
+      label = 'ZÁVOD ' + (m.idx + 1) + '/' + m.checkpoints.length + ' · ' + Math.round(d) + ' m · ' + Math.max(0, timeLeft | 0) + ' s';
     } else if (m && m.type === 'bounty') {
-      label = 'BOUNTY · ' + Math.round(d) + ' m · ' + Math.max(0, m.timeLeft | 0) + ' s';
+      timeLeft = m.timeLeft;
+      label = 'BOUNTY · ' + Math.round(d) + ' m · ' + Math.max(0, timeLeft | 0) + ' s';
     } else if (m) {
-      label = (m.phase === 'pickup' ? 'ZÁKAZNÍK · ' : 'CÍL · ') + Math.round(d) + ' m'
-        + (m.phase === 'dropoff' ? '  ·  ' + Math.max(0, m.timeLeft | 0) + ' s' : '');
+      timeLeft = m.phase === 'pickup' ? m.waitT : m.timeLeft;
+      label = (m.phase === 'pickup' ? 'ZÁKAZNÍK · ' : 'CÍL · ') + Math.round(d) + ' m · ' + Math.max(0, timeLeft | 0) + ' s';
     } else {
       label = 'ZÁVOD · ' + Math.round(d) + ' m';
     }
     if (m && Game.missionStreak > 0) label += '  ✦' + Game.missionStreak;
+
+    // urgency pulse — grow and flash red as a running timer nears zero
+    let fontSize = 13, textCol = col;
+    if (timeLeft !== null && timeLeft > 0 && timeLeft <= 5) {
+      fontSize = 13 * (1 + Math.sin(Game.time * 10) * .18);
+      textCol = '#ff5a52';
+    }
     ctx.save();
     ctx.textAlign = 'center';
-    ctx.font = '700 13px system-ui,sans-serif';
-    ctx.fillStyle = col;
+    ctx.font = '700 ' + fontSize.toFixed(1) + 'px system-ui,sans-serif';
+    ctx.fillStyle = textCol;
     ctx.shadowColor = '#000'; ctx.shadowBlur = 6;
     ctx.fillText(label, this.w / 2, this.h - 96);
     ctx.restore();
