@@ -714,12 +714,14 @@ const Game = {
     this.peds = this.peds.filter(pd => pd !== m.ped);
     const dn = this.ringNode();
     if (!dn) { this.failMission(); return; }
+    const taxi = this.player.vehicle.type === 'taxi';
     const d = dist(this.player.vehicle.x, this.player.vehicle.y, dn.x, dn.y);
     m.dropX = dn.x; m.dropY = dn.y;
-    m.reward = Math.round((100 + d * 2.4) * (m.vip ? 1.8 : 1));
+    m.reward = Math.round((100 + d * 2.4) * (m.vip ? 1.8 : 1) * (taxi ? 1.3 : 1));
     m.timeLeft = 15 + d * .14;
     m.phase = 'dropoff';
-    this.toast((m.vip ? 'VIP jízda na ' : 'Vez zákazníka na ') + streetNameAt(dn.x, dn.y) + '\n+' + m.reward + ' Kč', 2.6);
+    this.toast((m.vip ? 'VIP jízda na ' : 'Vez zákazníka na ') + streetNameAt(dn.x, dn.y)
+      + (taxi ? ' (taxi bonus!)' : '') + '\n+' + m.reward + ' Kč', 2.6);
   },
 
   completeFare() {
