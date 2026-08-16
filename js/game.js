@@ -13,6 +13,7 @@ const Game = {
   toastT: 0, hudT: 0, downT: 0, downKind: '',
   damageFlash: 0, userZoom: 1,
   mission: null, missionCd: 25,
+  raceGate: null, raceCd: 55,
   _buf: [],
 
   /* ── boot ──────────────────────────────────────────────────────────── */
@@ -505,9 +506,11 @@ const Game = {
     if (pos) this.peds.push(new Ped(pos.x, pos.y, 'cop'));
   },
 
-  /* ── missions: taxi fares ──────────────────────────────────────────── */
+  /* ── missions: taxi fares & street races ─────────────────────────────── */
   updateMissions(dt) {
     if (this.state !== 'playing') return;
+    this.updateRaceGate(dt);
+
     const m = this.mission;
     if (!m) {
       this.missionCd -= dt;
@@ -515,6 +518,16 @@ const Game = {
       return;
     }
     const p = this.player;
+
+    if (m.type === 'race') {
+      if (!p.vehicle) { this.failMission('Vystoupil jsi z auta, závod zrušen'); return; }
+      m.timeLeft -= dt;
+      if (m.timeLeft <= 0) { this.failMission('Nestihl jsi závod včas'); return; }
+      const cp = m.checkpoints[m.idx];
+      if (dist2(p.vehicle.x, p.vehicle.y, cp.x, cp.y) < 100) this.hitCheckpoint();
+      return;
+    }
+
     if (m.phase === 'pickup') {
       m.waitT -= dt;
       if (m.waitT <= 0) { this.failMission('Zákazník to vzdal a odešel'); return; }
@@ -524,6 +537,68 @@ const Game = {
       m.timeLeft -= dt;
       if (m.timeLeft <= 0) { this.failMission('Nestihl jsi to včas'); return; }
       if (dist2(p.vehicle.x, p.vehicle.y, m.dropX, m.dropY) < 25) this.completeFare();
+    }
+  },
+
+  /* ── street races: drive into the gate, then chase checkpoints ──────── */
+  updateRaceGate(dt) {
+    if (this.mission) return;
+    if (this.raceGate) {
+      this.raceGate.t -= dt;
+      if (this.raceGate.t <= 0) { this.raceGate = null; this.raceCd = 40 + Math.random() * 30; return; }
+      const p = this.player;
+      if (p.vehicle && dist2(p.vehicle.x, p.vehicle.y, this.raceGate.x, this.raceGate.y) < 64) this.startRace();
+      return;
+    }
+    this.raceCd -= dt;
+    if (this.raceCd <= 0) { this.raceCd = 70 + Math.random() * 40; this.offerRaceGate(); }
+  },
+
+  offerRaceGate() {
+    const n = this.ringNode();
+    if (!n || !n.nb.length) return;
+    this.raceGate = { x: n.x, y: n.y, node: n, t: 45 };
+    this.toast('V okolí je ZÁVOD — najeď do brány a odstartuj', 2.4);
+  },
+
+  buildRaceRoute(startNode) {
+    const route = [];
+    let cur = startNode, prev = null;
+    for (let i = 0; i < 5; i++) {
+      const hops = 3 + ((Math.random() * 3) | 0);
+      for (let h = 0; h < hops; h++) {
+        const nbs = cur.nb.filter(n => n !== prev);
+        const next = nbs.length ? pick(Math.random, nbs) : cur.nb[0];
+        if (!next) break;
+        prev = cur; cur = next;
+      }
+      route.push({ x: cur.x, y: cur.y });
+    }
+    return route;
+  },
+
+  startRace() {
+    const gate = this.raceGate;
+    this.raceGate = null;
+    const route = this.buildRaceRoute(gate.node);
+    if (route.length < 3) { this.raceCd = 20; return; }
+    let total = dist(gate.x, gate.y, route[0].x, route[0].y);
+    for (let i = 1; i < route.length; i++) total += dist(route[i - 1].x, route[i - 1].y, route[i].x, route[i].y);
+    this.mission = { type: 'race', checkpoints: route, idx: 0, timeLeft: 25 + total * .35, total };
+    this.toast('ZÁVOD! ' + route.length + ' kontrolních bodů — jeď!', 2);
+  },
+
+  hitCheckpoint() {
+    const m = this.mission;
+    m.idx++;
+    if (m.idx >= m.checkpoints.length) {
+      const reward = Math.round(220 + m.total * 1.1 + m.timeLeft * 5);
+      this.player.money += reward;
+      this.toast('Závod dokončen — +' + reward + ' Kč', 2);
+      this.mission = null;
+      this.raceCd = 50 + Math.random() * 30;
+    } else {
+      this.toast('Kontrolní bod ' + m.idx + '/' + m.checkpoints.length, 1.1);
     }
   },
 
@@ -562,15 +637,16 @@ const Game = {
 
   failMission(msg) {
     const m = this.mission;
-    if (m && m.ped && !m.ped.dead) this.peds = this.peds.filter(pd => pd !== m.ped);
+    if (m && m.type === 'fare' && m.ped && !m.ped.dead) this.peds = this.peds.filter(pd => pd !== m.ped);
     this.mission = null;
-    this.missionCd = 20 + Math.random() * 15;
+    if (m && m.type === 'race') this.raceCd = 30 + Math.random() * 20;
+    else this.missionCd = 20 + Math.random() * 15;
     if (msg) this.toast(msg, 1.8);
   },
 
   /* ── down & out ────────────────────────────────────────────────────── */
   onPedKilled(pd, byPlayer) {
-    if (this.mission && pd === this.mission.ped) this.failMission('Zákazník je mrtvý');
+    if (this.mission && this.mission.type === 'fare' && pd === this.mission.ped) this.failMission('Zákazník je mrtvý');
     if (!byPlayer) return;                       // AI traffic accidents aren't on you
     this.player.kills++;
     this.crime(pd.kind === 'cop' ? 4 : 2, pd.kind === 'cop' ? 'Zabil jsi policistu!' : null);

@@ -88,6 +88,7 @@ const Render = {
     this.drawParticles();
     this.drawNight();
     this.drawLabels();
+    this.drawRaceGate();
     this.drawMissionTarget();
     this.drawOverlayFx();
 
@@ -696,9 +697,58 @@ const Render = {
   },
 
   /* ── mission markers ───────────────────────────────────────────────── */
-  drawMissionTarget() {
+  /** Ground beacon target — only where a beacon should actually render (not the pickup ped). */
+  missionBeaconPos() {
     const m = Game.mission;
-    if (!m || m.phase !== 'dropoff') return;
+    if (!m) return null;
+    if (m.type === 'race') return m.checkpoints[m.idx];
+    if (m.phase !== 'dropoff') return null;
+    return { x: m.dropX, y: m.dropY };
+  },
+
+  /** Any current objective, including the pickup-phase fare — used by the compass and minimap. */
+  missionBlipPos() {
+    const m = Game.mission;
+    if (!m) return null;
+    if (m.type === 'race') return m.checkpoints[m.idx];
+    return m.phase === 'pickup' ? { x: m.ped.x, y: m.ped.y } : { x: m.dropX, y: m.dropY };
+  },
+
+  drawRaceGate() {
+    const g = Game.raceGate;
+    if (!g) return;
+    const ctx = this.ctx, t = Game.time;
+
+    this.setWorldTransform(0);
+    ctx.save();
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = .3;
+    ctx.setLineDash([.5, .4]);
+    ctx.beginPath(); ctx.arc(g.x, g.y, 3 + Math.sin(t * 3) * .3, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    this.clearWorldTransform();
+
+    const X = this.sx(g.x, g.y);
+    const Y0 = this.sy(g.x, g.y, 0);
+    const Y1 = this.sy(g.x, g.y, 10 + Math.sin(t * 2));
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,209,102,.8)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(X, Y0); ctx.lineTo(X, Y1); ctx.stroke();
+    ctx.font = '800 13px system-ui,sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText('ZÁVOD').width;
+    ctx.fillStyle = 'rgba(0,0,0,.5)';
+    ctx.fillRect(X - tw / 2 - 6, Y1 - 10, tw + 12, 20);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillText('ZÁVOD', X, Y1);
+    ctx.restore();
+  },
+
+  drawMissionTarget() {
+    const tp = this.missionBeaconPos();
+    if (!tp) return;
     const ctx = this.ctx, t = Game.time;
 
     this.setWorldTransform(0);
@@ -706,18 +756,18 @@ const Render = {
     ctx.save();
     ctx.strokeStyle = '#3ddc84';
     ctx.lineWidth = .3;
-    ctx.beginPath(); ctx.arc(m.dropX, m.dropY, r, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(tp.x, tp.y, r, 0, TAU); ctx.stroke();
     ctx.strokeStyle = 'rgba(61,220,132,.5)';
     ctx.lineWidth = .18;
     ctx.setLineDash([.6, .5]);
-    ctx.beginPath(); ctx.arc(m.dropX, m.dropY, r * 1.6, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(tp.x, tp.y, r * 1.6, 0, TAU); ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
     this.clearWorldTransform();
 
-    const X = this.sx(m.dropX, m.dropY);
-    const Y0 = this.sy(m.dropX, m.dropY, 0);
-    const Y1 = this.sy(m.dropX, m.dropY, 14 + Math.sin(t * 2) * 1.5);
+    const X = this.sx(tp.x, tp.y);
+    const Y0 = this.sy(tp.x, tp.y, 0);
+    const Y1 = this.sy(tp.x, tp.y, 14 + Math.sin(t * 2) * 1.5);
     const g = ctx.createLinearGradient(X, Y1, X, Y0);
     g.addColorStop(0, 'rgba(61,220,132,0)');
     g.addColorStop(1, 'rgba(61,220,132,.8)');
@@ -727,18 +777,30 @@ const Render = {
   },
 
   drawMissionHud() {
+    if (Game.state !== 'playing') return;
     const m = Game.mission;
-    if (!m || Game.state !== 'playing') return;
+    const gate = Game.raceGate;
+    if (!m && !gate) return;
     const ctx = this.ctx;
     const p = Game.player;
     const px = p.vehicle ? p.vehicle.x : p.x, py = p.vehicle ? p.vehicle.y : p.y;
-    const tx = m.phase === 'pickup' ? m.ped.x : m.dropX;
-    const ty = m.phase === 'pickup' ? m.ped.y : m.dropY;
+
+    let tx, ty, col, label;
+    if (m && m.type === 'race') {
+      const cp = m.checkpoints[m.idx];
+      tx = cp.x; ty = cp.y; col = '#3ddc84';
+    } else if (m) {
+      tx = m.phase === 'pickup' ? m.ped.x : m.dropX;
+      ty = m.phase === 'pickup' ? m.ped.y : m.dropY;
+      col = m.phase === 'pickup' ? '#ffd166' : '#3ddc84';
+    } else {
+      tx = gate.x; ty = gate.y; col = '#ffd166';
+    }
+
     const dx = this.sx(tx, ty) - this.w / 2;
     const dy = this.sy(tx, ty, 0) - this.h / 2;
     const ang = Math.atan2(dy, dx);
     const R = Math.min(this.w, this.h) * .38;
-    const col = m.phase === 'pickup' ? '#ffd166' : '#3ddc84';
 
     if (Math.hypot(dx, dy) > R) {
       const cx = this.w / 2 + Math.cos(ang) * R, cy = this.h / 2 + Math.sin(ang) * R;
@@ -754,8 +816,14 @@ const Render = {
     }
 
     const d = dist(px, py, tx, ty);
-    const label = (m.phase === 'pickup' ? 'ZÁKAZNÍK · ' : 'CÍL · ') + Math.round(d) + ' m'
-      + (m.phase === 'dropoff' ? '  ·  ' + Math.max(0, m.timeLeft | 0) + ' s' : '');
+    if (m && m.type === 'race') {
+      label = 'ZÁVOD ' + (m.idx + 1) + '/' + m.checkpoints.length + ' · ' + Math.round(d) + ' m · ' + Math.max(0, m.timeLeft | 0) + ' s';
+    } else if (m) {
+      label = (m.phase === 'pickup' ? 'ZÁKAZNÍK · ' : 'CÍL · ') + Math.round(d) + ' m'
+        + (m.phase === 'dropoff' ? '  ·  ' + Math.max(0, m.timeLeft | 0) + ' s' : '');
+    } else {
+      label = 'ZÁVOD · ' + Math.round(d) + ' m';
+    }
     ctx.save();
     ctx.textAlign = 'center';
     ctx.font = '700 13px system-ui,sans-serif';
@@ -824,6 +892,18 @@ const Render = {
       if (pk.cool > 0) continue;
       g.fillStyle = pk.type === 'health' ? '#3ddc84' : pk.type === 'armor' ? '#4aa8ff' : '#e8e8e8';
       g.fillRect(mx(pk.x) - 1.5, my(pk.y) - 1.5, 3, 3);
+    }
+    if (Game.raceGate) {
+      const gt = Game.raceGate;
+      g.fillStyle = '#ffd166';
+      g.beginPath();
+      g.moveTo(mx(gt.x) - 4, my(gt.y)); g.lineTo(mx(gt.x) + 4, my(gt.y) - 4); g.lineTo(mx(gt.x) + 4, my(gt.y) + 4);
+      g.closePath(); g.fill();
+    }
+    const tp = this.missionBlipPos();
+    if (tp) {
+      g.fillStyle = Game.mission.type === 'fare' && Game.mission.phase === 'pickup' ? '#ffd166' : '#3ddc84';
+      g.beginPath(); g.arc(mx(tp.x), my(tp.y), 4, 0, TAU); g.fill();
     }
     g.translate(S / 2, S / 2);
     g.rotate(p.vehicle ? p.vehicle.a : p.a);
