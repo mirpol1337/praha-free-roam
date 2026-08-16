@@ -701,7 +701,8 @@ const Game = {
     for (let i = 0; i < 10 && World.isSolid(x, y); i++) { x += 1.5; y += 1.5; }
     if (World.isSolid(x, y)) return;
     const ped = new Ped(x, y, 'fare');
-    const vip = Math.random() < .12;                   // rare jackpot fare, mirrors golden bounty
+    const vipChance = .08 + this.nightFactor * .12;     // nightlife crowd tips better — up to 20% after dark
+    const vip = Math.random() < vipChance;
     ped.vip = vip;
     this.peds.push(ped);
     this.mission = { type: 'fare', phase: 'pickup', ped, waitT: 45, vip };
