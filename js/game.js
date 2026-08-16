@@ -15,6 +15,7 @@ const Game = {
   mission: null, missionCd: 25, missionStreak: 0, bestStreak: 0, missionsCompleted: 0,
   raceGate: null, raceCd: 55,
   bountyCd: 65,
+  nearMissCd: 0,
   _buf: [],
 
   /* ── boot ──────────────────────────────────────────────────────────── */
@@ -132,6 +133,7 @@ const Game = {
     for (const pd of this.peds) pd.update(dt);
     this.updateBullets(dt);
     this.vehicleCollisions();
+    this.checkNearMiss(dt);
     this.updateWanted(dt);
     this.updateParticles(dt);
     this.manageSpawns(dt);
@@ -454,6 +456,27 @@ const Game = {
           if (dist2(pd.x, pd.y, a.x, a.y) < r * r) { pd.kill(true, false); this.blood(pd.x, pd.y, 1.4); }
         }
       }
+    }
+  },
+
+  /** A skill flourish for the free-roam driving loop, independent of any mission:
+      grazing another fast-moving vehicle without hitting it pays a small reward. */
+  checkNearMiss(dt) {
+    if (this.nearMissCd > 0) { this.nearMissCd -= dt; return; }
+    const v = this.player.vehicle;
+    if (!v || v.speed < 6) return;
+    for (const o of this.vehicles) {
+      if (o === v || o.dead) continue;
+      const gap = dist(v.x, v.y, o.x, o.y) - (v.l * .42 + o.l * .42);
+      if (gap <= 0 || gap > 1.3) continue;
+      const relSpeed = Math.hypot(v.vx - o.vx, v.vy - o.vy);
+      if (relSpeed < 8) continue;
+      this.nearMissCd = 1.5;
+      const reward = 15 + Math.round(Math.random() * 20);
+      this.player.money += reward;
+      this.floatText(v.x, v.y, '+' + reward + ' Kč  TĚSNĚ!', '#7ad1ff');
+      Render.cam.shake = Math.max(Render.cam.shake, 3);
+      break;
     }
   },
 
