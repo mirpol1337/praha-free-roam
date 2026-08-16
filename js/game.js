@@ -506,6 +506,7 @@ const Game = {
     const nb = pick(Math.random, n.nb);
     const v = new Vehicle(n.x, n.y, Math.atan2(nb.y - n.y, nb.x - n.x), 'police', '#e9edf2');
     if (v.blockedAt(v.x, v.y)) return;
+    for (const o of this.vehicles) if (dist2(o.x, o.y, v.x, v.y) < 36) return;
     v.ai = true; v.node = nb; v.prev = n; v.sirenOn = true;
     this.vehicles.push(v);
   },
@@ -959,7 +960,7 @@ const Game = {
   updateCamera(dt) {
     const p = this.player, cam = Render.cam, v = p.vehicle;
     const tx = v ? v.x : p.x, ty = v ? v.y : p.y;
-    const lead = v ? Math.min(18, v.speed * .55) : 0;
+    const lead = v ? clamp(v.fwdSpeed * .55, -18, 18) : 0;
     const lx = tx + (v ? Math.cos(v.a) * lead : 0);
     const ly = ty + (v ? Math.sin(v.a) * lead : 0);
     const k = 1 - Math.pow(.0015, dt);
