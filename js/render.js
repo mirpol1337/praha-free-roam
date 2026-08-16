@@ -766,10 +766,11 @@ const Render = {
     const g = Game.raceGate;
     if (!g) return;
     const ctx = this.ctx, t = Game.time;
+    const col = g.golden ? '#ffd700' : '#ffd166';
 
     this.setWorldTransform(0);
     ctx.save();
-    ctx.strokeStyle = '#ffd166';
+    ctx.strokeStyle = col;
     ctx.lineWidth = .3;
     ctx.setLineDash([.5, .4]);
     ctx.beginPath(); ctx.arc(g.x, g.y, 3 + Math.sin(t * 3) * .3, 0, TAU); ctx.stroke();
@@ -781,16 +782,17 @@ const Render = {
     const Y0 = this.sy(g.x, g.y, 0);
     const Y1 = this.sy(g.x, g.y, 10 + Math.sin(t * 2));
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,209,102,.8)';
+    ctx.strokeStyle = g.golden ? 'rgba(255,215,0,.9)' : 'rgba(255,209,102,.8)';
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(X, Y0); ctx.lineTo(X, Y1); ctx.stroke();
     ctx.font = '800 13px system-ui,sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const tw = ctx.measureText('ZÁVOD').width;
+    const label = g.golden ? 'ZLATÝ ZÁVOD' : 'ZÁVOD';
+    const tw = ctx.measureText(label).width;
     ctx.fillStyle = 'rgba(0,0,0,.5)';
     ctx.fillRect(X - tw / 2 - 6, Y1 - 10, tw + 12, 20);
-    ctx.fillStyle = '#ffd166';
-    ctx.fillText('ZÁVOD', X, Y1);
+    ctx.fillStyle = col;
+    ctx.fillText(label, X, Y1);
     ctx.restore();
   },
 
@@ -798,14 +800,16 @@ const Render = {
     const tp = this.missionBeaconPos();
     if (!tp) return;
     const ctx = this.ctx, t = Game.time;
+    const golden = Game.mission && Game.mission.type === 'race' && Game.mission.golden;
+    const rgb = golden ? '255,215,0' : '61,220,132';
 
     this.setWorldTransform(0);
     const r = 2.2 + Math.sin(t * 3) * .3;
     ctx.save();
-    ctx.strokeStyle = '#3ddc84';
+    ctx.strokeStyle = 'rgb(' + rgb + ')';
     ctx.lineWidth = .3;
     ctx.beginPath(); ctx.arc(tp.x, tp.y, r, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = 'rgba(61,220,132,.5)';
+    ctx.strokeStyle = 'rgba(' + rgb + ',.5)';
     ctx.lineWidth = .18;
     ctx.setLineDash([.6, .5]);
     ctx.beginPath(); ctx.arc(tp.x, tp.y, r * 1.6, 0, TAU); ctx.stroke();
@@ -817,8 +821,8 @@ const Render = {
     const Y0 = this.sy(tp.x, tp.y, 0);
     const Y1 = this.sy(tp.x, tp.y, 14 + Math.sin(t * 2) * 1.5);
     const g = ctx.createLinearGradient(X, Y1, X, Y0);
-    g.addColorStop(0, 'rgba(61,220,132,0)');
-    g.addColorStop(1, 'rgba(61,220,132,.8)');
+    g.addColorStop(0, 'rgba(' + rgb + ',0)');
+    g.addColorStop(1, 'rgba(' + rgb + ',.8)');
     ctx.strokeStyle = g;
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(X, Y0); ctx.lineTo(X, Y1); ctx.stroke();
@@ -858,7 +862,7 @@ const Render = {
     let tx, ty, col, label;
     if (m && m.type === 'race') {
       const cp = m.checkpoints[m.idx];
-      tx = cp.x; ty = cp.y; col = '#3ddc84';
+      tx = cp.x; ty = cp.y; col = m.golden ? '#ffd700' : '#3ddc84';
     } else if (m && m.type === 'bounty') {
       tx = bountyTarget.x; ty = bountyTarget.y; col = m.golden ? '#ffd700' : '#ff5a52';
     } else if (m) {
@@ -866,7 +870,7 @@ const Render = {
       ty = m.phase === 'pickup' ? m.ped.y : m.dropY;
       col = m.phase === 'pickup' ? (m.vip ? '#b565f0' : '#ffd166') : '#3ddc84';
     } else {
-      tx = gate.x; ty = gate.y; col = '#ffd166';
+      tx = gate.x; ty = gate.y; col = gate.golden ? '#ffd700' : '#ffd166';
     }
 
     const dx = this.sx(tx, ty) - this.w / 2;
@@ -891,7 +895,8 @@ const Render = {
     let timeLeft = null;
     if (m && m.type === 'race') {
       timeLeft = m.timeLeft;
-      label = 'ZÁVOD ' + (m.idx + 1) + '/' + m.checkpoints.length + ' · ' + Math.round(d) + ' m · ' + Math.max(0, timeLeft | 0) + ' s';
+      const raceName = m.golden ? 'ZLATÝ ZÁVOD' : 'ZÁVOD';
+      label = raceName + ' ' + (m.idx + 1) + '/' + m.checkpoints.length + ' · ' + Math.round(d) + ' m · ' + Math.max(0, timeLeft | 0) + ' s';
     } else if (m && m.type === 'bounty') {
       timeLeft = m.timeLeft;
       const name = m.golden ? 'ZLATÝ BOUNTY' : 'BOUNTY';
@@ -902,7 +907,7 @@ const Render = {
       const fareName = m.phase === 'pickup' ? (m.vip ? 'VIP ZÁKAZNÍK' : 'ZÁKAZNÍK') : 'CÍL';
       label = fareName + ' · ' + Math.round(d) + ' m · ' + Math.max(0, timeLeft | 0) + ' s';
     } else {
-      label = 'ZÁVOD · ' + Math.round(d) + ' m';
+      label = (gate.golden ? 'ZLATÝ ZÁVOD · ' : 'ZÁVOD · ') + Math.round(d) + ' m';
     }
     if (m && Game.missionStreak > 0) label += '  ✦' + Game.missionStreak;
 
@@ -983,7 +988,7 @@ const Render = {
     }
     if (Game.raceGate) {
       const gt = Game.raceGate;
-      g.fillStyle = '#ffd166';
+      g.fillStyle = gt.golden ? '#ffd700' : '#ffd166';
       g.beginPath();
       g.moveTo(mx(gt.x) - 4, my(gt.y)); g.lineTo(mx(gt.x) + 4, my(gt.y) - 4); g.lineTo(mx(gt.x) + 4, my(gt.y) + 4);
       g.closePath(); g.fill();
@@ -991,6 +996,7 @@ const Render = {
     const tp = this.missionBlipPos();
     if (tp) {
       g.fillStyle = Game.mission.type === 'bounty' ? (Game.mission.golden ? '#ffd700' : '#ff5a52')
+        : Game.mission.type === 'race' ? (Game.mission.golden ? '#ffd700' : '#3ddc84')
         : Game.mission.type === 'fare' && Game.mission.phase === 'pickup' ? (Game.mission.vip ? '#b565f0' : '#ffd166') : '#3ddc84';
       g.beginPath(); g.arc(mx(tp.x), my(tp.y), 4, 0, TAU); g.fill();
     }

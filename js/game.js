@@ -594,8 +594,9 @@ const Game = {
   offerRaceGate() {
     const n = this.ringNode();
     if (!n || !n.nb.length) return;
-    this.raceGate = { x: n.x, y: n.y, node: n, t: 45 };
-    this.toast('V okolí je ZÁVOD — najeď do brány a odstartuj', 2.4);
+    const golden = Math.random() < .12;                // rare jackpot race, mirrors golden bounty
+    this.raceGate = { x: n.x, y: n.y, node: n, t: 45, golden };
+    this.toast(golden ? 'ZLATÝ ZÁVOD! Najeď do brány — dvojnásobná výhra!' : 'V okolí je ZÁVOD — najeď do brány a odstartuj', 2.4);
   },
 
   buildRaceRoute(startNode, count) {
@@ -622,22 +623,24 @@ const Game = {
     if (route.length < 3) { this.raceCd = 20; return; }
     let total = dist(gate.x, gate.y, route[0].x, route[0].y);
     for (let i = 1; i < route.length; i++) total += dist(route[i - 1].x, route[i - 1].y, route[i].x, route[i].y);
-    this.mission = { type: 'race', checkpoints: route, idx: 0, timeLeft: 25 + total * .35, total };
-    this.toast('ZÁVOD! ' + route.length + ' kontrolních bodů — jeď!', 2);
+    this.mission = { type: 'race', checkpoints: route, idx: 0, timeLeft: 25 + total * .35, total, golden: gate.golden };
+    this.toast((gate.golden ? 'ZLATÝ ZÁVOD! ' : 'ZÁVOD! ') + route.length + ' kontrolních bodů — jeď!', 2);
   },
 
   hitCheckpoint(cp) {
     const m = this.mission;
     m.idx++;
     if (m.idx >= m.checkpoints.length) {
-      this.missionBurst(cp.x, cp.y, '#ffd166', true);
-      const reward = this.payoutMission(Math.round(220 + m.total * 1.1 + m.timeLeft * 5));
-      this.floatText(cp.x, cp.y, '+' + reward.amount + ' Kč', '#3ddc84');
+      const col = m.golden ? '#ffd700' : '#ffd166';
+      this.missionBurst(cp.x, cp.y, col, true);
+      const base = Math.round(220 + m.total * 1.1 + m.timeLeft * 5) * (m.golden ? 2 : 1);
+      const reward = this.payoutMission(Math.round(base));
+      this.floatText(cp.x, cp.y, '+' + reward.amount + ' Kč', m.golden ? '#ffd700' : '#3ddc84');
       this.toast('Závod dokončen — +' + reward.amount + ' Kč' + reward.suffix, 2);
       this.mission = null;
       this.raceCd = 50 + Math.random() * 30;
     } else {
-      this.missionBurst(cp.x, cp.y, '#3ddc84');
+      this.missionBurst(cp.x, cp.y, m.golden ? '#ffd700' : '#3ddc84');
       this.toast('Kontrolní bod ' + m.idx + '/' + m.checkpoints.length, 1.1);
     }
   },
