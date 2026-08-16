@@ -16,6 +16,7 @@ const Game = {
   raceGate: null, raceCd: 55,
   bountyCd: 65,
   nearMissCd: 0,
+  driftT: 0, driftCd: 0,
   _buf: [],
 
   /* ── boot ──────────────────────────────────────────────────────────── */
@@ -134,6 +135,7 @@ const Game = {
     this.updateBullets(dt);
     this.vehicleCollisions();
     this.checkNearMiss(dt);
+    this.checkDrift(dt);
     this.updateWanted(dt);
     this.updateParticles(dt);
     this.manageSpawns(dt);
@@ -477,6 +479,25 @@ const Game = {
       this.floatText(v.x, v.y, '+' + reward + ' Kč  TĚSNĚ!', '#7ad1ff');
       Render.cam.shake = Math.max(Render.cam.shake, 3);
       break;
+    }
+  },
+
+  /** A second driving skill flourish: sustained handbrake sliding pays out
+      every couple of seconds while it's kept up, independent of missions. */
+  checkDrift(dt) {
+    if (this.driftCd > 0) this.driftCd -= dt;
+    const v = this.player.vehicle;
+    if (!v || !v.handbrake || v.speed < 6) { this.driftT = 0; return; }
+    const lat = Math.abs(-v.vx * Math.sin(v.a) + v.vy * Math.cos(v.a));
+    if (lat < 4) { this.driftT = 0; return; }
+    this.driftT += dt;
+    if (this.driftT >= 1.2 && this.driftCd <= 0) {
+      this.driftT = 0;
+      this.driftCd = 2;
+      const reward = 20 + Math.round(Math.random() * 25);
+      this.player.money += reward;
+      this.floatText(v.x, v.y, '+' + reward + ' Kč  DRIFT!', '#ffb347');
+      Render.cam.shake = Math.max(Render.cam.shake, 2);
     }
   },
 
