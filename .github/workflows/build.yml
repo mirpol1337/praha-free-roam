@@ -1,0 +1,49 @@
+name: Build native binaries
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64
+            os: ubuntu-24.04
+            artifact: praha-free-roam-linux-x86_64
+          - name: Windows x86_64
+            os: windows-2025
+            artifact: praha-free-roam-windows-x86_64
+          - name: macOS universal
+            os: macos-15
+            artifact: praha-free-roam-macos-universal
+            cmake_args: -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev libglu1-mesa-dev libxcursor-dev libxinerama-dev
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake_args }}
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Stage package (Unix)
+        if: runner.os != 'Windows'
+        run: cmake --install build --prefix dist --component Runtime
+      - name: Stage package (Windows)
+        if: runner.os == 'Windows'
+        run: cmake --install build --config Release --prefix dist --component Runtime
+      - name: Upload binary package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist
+          if-no-files-found: error

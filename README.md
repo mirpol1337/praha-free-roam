@@ -1,6 +1,6 @@
-# Praha 13 — isometric free roam
+# Praha 13 — native raylib free roam
 
-A GTA 2-style free-roam driving/walking game set in **Prague 13**, built on the real
+A native C++17/raylib GTA 2-style free-roam driving/walking game set in **Prague 13**, built on the real
 street layout. No missions, no objectives — steal a car and drive.
 
 The map is not a stylised impression of the district: every street, building footprint
@@ -11,19 +11,18 @@ really are. You start on **Petrbokova** in Velká Ohrada.
 Roughly 5.0 × 4.1 km of city: 2 470 street segments, 6 538 buildings, an 11 892-node
 routing graph that the traffic actually drives on.
 
-## Running it
+## Building and running
 
-**Unzip it and double-click `index.html`.** That's it — no install, no server, no
-internet. It runs in any modern browser (Chrome, Edge, Firefox, Safari).
+Release binaries for Linux, macOS and Windows are produced by the GitHub Actions
+workflow. Keep the included `data` directory beside the executable.
 
-The map ships as `data/prague13.js`, loaded as a plain script, precisely so the game
-works straight off the filesystem. If you'd rather serve it over HTTP:
+To compile locally (CMake downloads raylib 5.5 during the first configure):
 
 ```bash
-python3 -m http.server 8137 --directory gta-prague13
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+./build/praha-free-roam
 ```
-
-Then open <http://localhost:8137>.
 
 ## Controls
 
@@ -33,9 +32,7 @@ Then open <http://localhost:8137>.
 | `Shift` | sprint on foot · toggle siren in a police car |
 | `F` / `Enter` | get in / out of a vehicle |
 | `Space` | shoot on foot · handbrake in a car |
-| Mouse | aim (click to fire) |
-| `Q` `E` | switch weapon |
-| `H` | horn |
+| Mouse wheel | zoom |
 | `Tab` / `M` | full map |
 | `P` / `Esc` | pause |
 | `+` `-` | zoom |
@@ -44,23 +41,14 @@ Everything is silent — the game has no audio at all.
 
 ## What's in it
 
-- **Driving model** with per-vehicle mass, grip, drag and a handbrake that breaks
-  traction. Top speeds and 0–100 times are tuned per vehicle (Trabant 76 km/h,
-  Octavia-alike 116 km/h in 7.2 s, sports car 182 km/h in 3.0 s).
-- **Traffic** follows the real road graph, keeps to the right-hand lane, yields to
-  whatever is in front, and reroutes when it gets stuck.
-- **Pedestrians** wander, panic at gunfire and flee from speeding cars.
-- **Wanted level** 0–5 stars. Crimes you commit raise it; traffic accidents you had
-  nothing to do with do not. Police cars ram you, officers on foot shoot and can bust
-  you. Heat decays if you stay clean.
-- **Autoservis** (the real fuel stations on the map) repairs, resprays and clears your
-  wanted level for a fee.
-- **Day/night cycle** over 12 real minutes, with street lights, lit windows and
-  headlights.
-- Health, armour, cash, weapon pickups; `WASTED` and `BUSTED` drop you at whichever
-  real polyclinic or police station is **nearest to where you went down** — Prague 13
-  has no hospital proper, so its polyclinics (Poliklinika Praha 13, Poliklinika
-  Stodůlky, Poliklinika Hůrka) stand in. Both are marked on the full map.
+- Native isometric rendering of the complete street, land-use, and 3D building data.
+- Walking, sprinting, vehicle entry/exit, driving, collisions, and handbraking.
+- Civilian vehicles placed on the real roads, with lightweight road-following traffic.
+- HUD with health, money, wanted level, clock, speed, and nearest real street name.
+- Full-district map, pause/menu states, resizeable window, and camera zoom.
+
+The former browser prototype remains in `index.html`, `js`, and `css` as reference;
+the supported desktop implementation lives in `src`.
 
 ## Rebuilding the map
 
@@ -77,19 +65,18 @@ buildings, derives building heights from `building:levels` / `height` tags (fall
 back to a per-type default), and emits the routing graph from the real OSM way
 topology.
 
-## Layout
+## Native layout
 
 ```
-index.html          markup + HUD
-css/style.css
-js/util.js          maths helpers, seeded RNG
-js/map.js           loads the OSM map, collision grid, spatial index, routing graph
-js/input.js         keyboard + mouse
-js/entities.js      Vehicle / Ped / Bullet / Particle / Player
-js/render.js        isometric renderer
-js/game.js          game loop, AI, wanted level, spawning, HUD
-data/prague13.js    the generated map, preloaded as a script (~2 MB)
-data/prague13.json  same data as JSON, for the tooling
+CMakeLists.txt      cross-platform native build
+src/main.cpp        application lifecycle and mode transitions
+src/game/           gameplay state, simulation, and entity definitions
+src/rendering/      raylib isometric renderer, HUD, minimap, and fonts
+src/world/          map model, loader, collision geometry, and triangulation
+src/json.hpp        small dependency-free JSON reader
+tests/              geometry and concave-polygon tests
+data/prague13.json  runtime OpenStreetMap-derived map
+.github/workflows/  Linux, Windows and universal macOS builds
 tools/              map build pipeline
 ```
 
