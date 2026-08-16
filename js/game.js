@@ -12,7 +12,7 @@ const Game = {
   vehicles: [], peds: [], bullets: [], particles: [], pickups: [], decals: [], floatTexts: [],
   toastT: 0, hudT: 0, downT: 0, downKind: '',
   damageFlash: 0, userZoom: 1,
-  mission: null, missionCd: 25, missionStreak: 0,
+  mission: null, missionCd: 25, missionStreak: 0, missionsCompleted: 0,
   raceGate: null, raceCd: 55,
   bountyCd: 65,
   _buf: [],
@@ -69,6 +69,13 @@ const Game = {
     document.getElementById('pause').classList.toggle('hidden', s !== 'paused');
     document.getElementById('bigmap').classList.toggle('hidden', s !== 'map');
     if (s === 'map') Render.drawBigMap();
+    if (s === 'paused') {
+      const p = this.player;
+      document.getElementById('pause-stats').textContent =
+        p.money.toLocaleString('cs-CZ') + ' Kč · zakázky ' + this.missionsCompleted +
+        (this.missionStreak > 1 ? ' (série ' + this.missionStreak + '×)' : '') +
+        ' · zabití ' + p.kills;
+    }
   },
 
   /* ── frame ─────────────────────────────────────────────────────────── */
@@ -708,6 +715,7 @@ const Game = {
   /** Applies the streak bonus to a base reward, bumps the streak, and pays the player. */
   payoutMission(base) {
     this.missionStreak++;
+    this.missionsCompleted++;
     const bonus = Math.min(.5, (this.missionStreak - 1) * .08);
     const amount = Math.round(base * (1 + bonus));
     this.player.money += amount;
