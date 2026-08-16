@@ -9,7 +9,7 @@ const Game = {
   state: 'loading',        // loading | menu | playing | paused | map | down
   time: 0, clock: 9 * 3600, nightFactor: 0,
   player: null,
-  vehicles: [], peds: [], bullets: [], particles: [], pickups: [], decals: [],
+  vehicles: [], peds: [], bullets: [], particles: [], pickups: [], decals: [], floatTexts: [],
   toastT: 0, hudT: 0, downT: 0, downKind: '',
   damageFlash: 0, userZoom: 1,
   mission: null, missionCd: 25, missionStreak: 0,
@@ -607,6 +607,7 @@ const Game = {
     if (m.idx >= m.checkpoints.length) {
       this.missionBurst(cp.x, cp.y, '#ffd166', true);
       const reward = this.payoutMission(Math.round(220 + m.total * 1.1 + m.timeLeft * 5));
+      this.floatText(cp.x, cp.y, '+' + reward.amount + ' Kč', '#3ddc84');
       this.toast('Závod dokončen — +' + reward.amount + ' Kč' + reward.suffix, 2);
       this.mission = null;
       this.raceCd = 50 + Math.random() * 30;
@@ -647,6 +648,7 @@ const Game = {
     m.target.bounty = false;
     this.missionBurst(x, y, '#ff5a52', true);
     const reward = this.payoutMission(180 + Math.round(Math.random() * 220));
+    this.floatText(x, y, '+' + reward.amount + ' Kč', '#ff5a52');
     this.toast('Bounty zničen — +' + reward.amount + ' Kč' + reward.suffix, 1.8);
     this.mission = null;
     this.bountyCd = 40 + Math.random() * 30;
@@ -682,6 +684,7 @@ const Game = {
     const m = this.mission;
     this.missionBurst(m.dropX, m.dropY, '#ffd166', true);
     const reward = this.payoutMission(m.reward);
+    this.floatText(m.dropX, m.dropY, '+' + reward.amount + ' Kč', '#ffd166');
     this.toast('Fára doručena — +' + reward.amount + ' Kč' + reward.suffix, 1.8);
     this.mission = null;
     this.missionCd = 12 + Math.random() * 14;
@@ -945,6 +948,11 @@ const Game = {
       if (d.a <= 0) this.decals.splice(i, 1);
     }
     if (this.decals.length > 240) this.decals.splice(0, this.decals.length - 240);
+    for (let i = this.floatTexts.length - 1; i >= 0; i--) {
+      const f = this.floatTexts[i];
+      f.life -= dt;
+      if (f.life <= 0) this.floatTexts.splice(i, 1);
+    }
     for (const v of this.vehicles) {
       if (v.dead && v.burning > 0 && Math.random() < .5) {
         this.particles.push(new Particle(v.x + (Math.random() - .5) * 1.6, v.y + (Math.random() - .5) * 1.6,
@@ -973,6 +981,9 @@ const Game = {
         .3 + Math.random() * (big ? .4 : .2), .32, color, 'spark', .8, big ? 3.4 : 2.4));
     }
     Render.cam.shake = Math.max(Render.cam.shake, big ? 9 : 4.5);
+  },
+  floatText(x, y, text, color) {
+    this.floatTexts.push({ x, y, text, color, life: 1.3, max: 1.3 });
   },
   muzzle(x, y, a) {
     this.particles.push(new Particle(x + Math.cos(a) * .3, y + Math.sin(a) * .3,

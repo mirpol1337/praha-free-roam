@@ -90,6 +90,7 @@ const Render = {
     this.drawLabels();
     this.drawRaceGate();
     this.drawMissionTarget();
+    this.drawFloatTexts();
     this.drawOverlayFx();
 
     ctx.restore();
@@ -797,6 +798,26 @@ const Render = {
     ctx.strokeStyle = g;
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(X, Y0); ctx.lineTo(X, Y1); ctx.stroke();
+  },
+
+  drawFloatTexts() {
+    if (!Game.floatTexts.length) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '800 15px system-ui,sans-serif';
+    for (const f of Game.floatTexts) {
+      const elapsed = f.max - f.life;
+      const X = this.sx(f.x, f.y);
+      const Y = this.sy(f.x, f.y, 1.6 + elapsed * 1.6);
+      ctx.globalAlpha = clamp(f.life / f.max, 0, 1);
+      ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 3;
+      ctx.strokeText(f.text, X, Y);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, X, Y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
   },
 
   drawMissionHud() {
