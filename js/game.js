@@ -698,6 +698,13 @@ const Game = {
 
   failMission(msg) {
     const m = this.mission;
+    if (m) {
+      let fx = null, fy = null;
+      if (m.type === 'fare') { fx = m.phase === 'pickup' ? m.ped.x : m.dropX; fy = m.phase === 'pickup' ? m.ped.y : m.dropY; }
+      else if (m.type === 'race') { fx = m.checkpoints[m.idx].x; fy = m.checkpoints[m.idx].y; }
+      else if (m.type === 'bounty') { fx = m.target.x; fy = m.target.y; }
+      if (fx !== null) this.missionBurst(fx, fy, '#8a8f98');
+    }
     if (m && m.type === 'fare' && m.ped && !m.ped.dead) this.peds = this.peds.filter(pd => pd !== m.ped);
     if (m && m.type === 'bounty' && m.target) m.target.bounty = false;
     this.mission = null;
