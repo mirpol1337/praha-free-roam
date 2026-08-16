@@ -17,6 +17,7 @@ const Game = {
   bountyCd: 65,
   nearMissCd: 0,
   driftT: 0, driftCd: 0,
+  stuntCd: 85,
   _buf: [],
 
   /* ── boot ──────────────────────────────────────────────────────────── */
@@ -483,6 +484,7 @@ const Game = {
       this.player.money += reward;
       this.floatText(v.x, v.y, '+' + reward + ' Kč  TĚSNĚ!', '#7ad1ff');
       Render.cam.shake = Math.max(Render.cam.shake, 3);
+      if (this.mission && this.mission.type === 'stunt') this.hitStunt();
       break;
     }
   },
@@ -503,6 +505,7 @@ const Game = {
       this.player.money += reward;
       this.floatText(v.x, v.y, '+' + reward + ' Kč  DRIFT!', '#ffb347');
       Render.cam.shake = Math.max(Render.cam.shake, 2);
+      if (this.mission && this.mission.type === 'stunt') this.hitStunt();
     }
   },
 
@@ -577,6 +580,7 @@ const Game = {
     if (this.state !== 'playing') return;
     this.updateRaceGate(dt);
     this.updateBountyOffer(dt);
+    this.updateStuntOffer(dt);
 
     const m = this.mission;
     if (!m) {
@@ -585,6 +589,12 @@ const Game = {
       return;
     }
     const p = this.player;
+
+    if (m.type === 'stunt') {
+      m.timeLeft -= dt;
+      if (m.timeLeft <= 0) { this.failMission('Kaskadérská jízda vypršela'); return; }
+      return;
+    }
 
     if (m.type === 'race') {
       if (!p.vehicle) { this.failMission('Vystoupil jsi z auta, závod zrušen'); return; }
@@ -743,6 +753,33 @@ const Game = {
     this.bountyCd = 40 + Math.random() * 30;
   },
 
+  /* ── stunt runs: chain near-misses and drifts against the clock ──────── */
+  updateStuntOffer(dt) {
+    if (this.mission) return;
+    this.stuntCd -= dt;
+    if (this.stuntCd <= 0) { this.stuntCd = 60 + Math.random() * 40; this.offerStunt(); }
+  },
+
+  offerStunt() {
+    const target = 4 + ((Math.random() * 3) | 0);   // 4-6 stunts
+    this.mission = { type: 'stunt', count: 0, target, timeLeft: 45 };
+    this.toast('KASKADÉRSKÁ JÍZDA! ' + target + '× těsně nebo drift do 45 s', 2.4);
+  },
+
+  /** Called by checkNearMiss/checkDrift when a stunt run is active. */
+  hitStunt() {
+    const m = this.mission;
+    m.count++;
+    if (m.count >= m.target) {
+      const reward = this.payoutMission(300 + m.target * 40);
+      this.toast('Kaskadérská jízda splněna — +' + reward.amount + ' Kč' + reward.suffix, 2);
+      this.mission = null;
+      this.stuntCd = 45 + Math.random() * 30;
+    } else {
+      this.toast('Kaskadér ' + m.count + '/' + m.target, 1);
+    }
+  },
+
   offerFare() {
     const n = this.ringNode();
     if (!n) return;
@@ -806,6 +843,7 @@ const Game = {
       if (m.type === 'fare') { fx = m.phase === 'pickup' ? m.ped.x : m.dropX; fy = m.phase === 'pickup' ? m.ped.y : m.dropY; }
       else if (m.type === 'race') { fx = m.checkpoints[m.idx].x; fy = m.checkpoints[m.idx].y; }
       else if (m.type === 'bounty' && m.targets.length) { fx = m.targets[0].x; fy = m.targets[0].y; }
+      else if (m.type === 'stunt') { const pv = this.player.vehicle; fx = pv ? pv.x : this.player.x; fy = pv ? pv.y : this.player.y; }
       if (fx !== null) this.missionBurst(fx, fy, '#8a8f98');
     }
     if (m && m.type === 'fare' && m.ped && !m.ped.dead) this.peds = this.peds.filter(pd => pd !== m.ped);
@@ -814,6 +852,7 @@ const Game = {
     this.missionStreak = 0;
     if (m && m.type === 'race') this.raceCd = 30 + Math.random() * 20;
     else if (m && m.type === 'bounty') this.bountyCd = 35 + Math.random() * 20;
+    else if (m && m.type === 'stunt') this.stuntCd = 40 + Math.random() * 25;
     else this.missionCd = 20 + Math.random() * 15;
     if (msg) this.toast(msg, 1.8);
   },

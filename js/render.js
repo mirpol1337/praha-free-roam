@@ -729,7 +729,7 @@ const Render = {
     const m = Game.mission;
     if (!m) return null;
     if (m.type === 'race') return m.checkpoints[m.idx];
-    if (m.type === 'bounty') return null;
+    if (m.type === 'bounty' || m.type === 'stunt') return null;
     if (m.phase !== 'dropoff') return null;
     return { x: m.dropX, y: m.dropY };
   },
@@ -754,6 +754,7 @@ const Render = {
   missionBlipPos() {
     const m = Game.mission;
     if (!m) return null;
+    if (m.type === 'stunt') return null;
     if (m.type === 'race') return m.checkpoints[m.idx];
     if (m.type === 'bounty') {
       const t = this.nearestBountyTarget();
@@ -864,11 +865,31 @@ const Render = {
     ctx.restore();
   },
 
+  /** Stunt runs have no target position — just a pulsing progress/timer label, no compass arrow. */
+  drawStuntHud(m) {
+    const ctx = this.ctx;
+    let fontSize = 13, col = '#7ad1ff';
+    if (m.timeLeft > 0 && m.timeLeft <= 5) {
+      fontSize = 13 * (1 + Math.sin(Game.time * 10) * .18);
+      col = '#ff5a52';
+    }
+    let label = 'KASKADÉR ' + m.count + '/' + m.target + ' · ' + Math.max(0, m.timeLeft | 0) + ' s';
+    if (Game.missionStreak > 0) label += '  ✦' + Game.missionStreak;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = '700 ' + fontSize.toFixed(1) + 'px system-ui,sans-serif';
+    ctx.fillStyle = col;
+    ctx.shadowColor = '#000'; ctx.shadowBlur = 6;
+    ctx.fillText(label, this.w / 2, this.h - 96);
+    ctx.restore();
+  },
+
   drawMissionHud() {
     if (Game.state !== 'playing') return;
     const m = Game.mission;
     const gate = Game.raceGate;
     if (!m && !gate) return;
+    if (m && m.type === 'stunt') { this.drawStuntHud(m); return; }
     const blip = m ? this.missionBlipPos() : gate;
     if (!blip) return;   // e.g. a bounty wave resolving this frame with nothing left alive to point at
     const ctx = this.ctx;
