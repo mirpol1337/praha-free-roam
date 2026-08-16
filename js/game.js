@@ -71,14 +71,16 @@ const Game = {
     document.getElementById('pause').classList.toggle('hidden', s !== 'paused');
     document.getElementById('bigmap').classList.toggle('hidden', s !== 'map');
     if (s === 'map') Render.drawBigMap();
-    if (s === 'paused') {
-      const p = this.player;
-      document.getElementById('pause-stats').textContent =
-        p.money.toLocaleString('cs-CZ') + ' Kč · zakázky ' + this.missionsCompleted +
-        (this.missionStreak > 1 ? ' (série ' + this.missionStreak + '×)' : '') +
-        (this.bestStreak > 1 ? ' · nej. série ' + this.bestStreak + '×' : '') +
-        ' · zabití ' + p.kills;
-    }
+    if (s === 'paused') document.getElementById('pause-stats').textContent = this.sessionStats();
+  },
+
+  /** One-line session recap — money, jobs done, streaks, kills. Shared by the pause and busted/wasted screens. */
+  sessionStats() {
+    const p = this.player;
+    return p.money.toLocaleString('cs-CZ') + ' Kč · zakázky ' + this.missionsCompleted +
+      (this.missionStreak > 1 ? ' (série ' + this.missionStreak + '×)' : '') +
+      (this.bestStreak > 1 ? ' · nej. série ' + this.bestStreak + '×' : '') +
+      ' · zabití ' + p.kills;
   },
 
   /* ── frame ─────────────────────────────────────────────────────────── */
@@ -844,6 +846,7 @@ const Game = {
     document.getElementById('busted-sub').textContent =
       (kind === 'busted' ? 'Policie tě sebrala' : 'Probral ses') +
       ' — ' + this.downAt.n + ' — pokuta ' + fee + ' Kč';
+    document.getElementById('busted-stats').textContent = this.sessionStats();
     document.getElementById('busted').classList.remove('hidden');
   },
 
