@@ -462,24 +462,27 @@ const Render = {
       ctx.beginPath(); ctx.arc(X, Y, 3.5, 0, TAU); ctx.fill(); ctx.stroke();
     }
 
-    // bounty target — a pulsing red ring and a warning mark over the roof
+    // bounty target — a pulsing ring and a warning mark over the roof (gold for a jackpot wave)
     if (v.bounty) {
       const t = Game.time;
+      const golden = Game.mission && Game.mission.type === 'bounty' && Game.mission.golden;
+      const col = golden ? '#ffd700' : '#ff5a52';
       const X0 = this.sx(v.x, v.y), Y0 = this.sy(v.x, v.y, 0);
       const pulse = 1 + Math.sin(t * 4) * .15;
       ctx.save();
-      ctx.strokeStyle = 'rgba(255,90,82,.85)';
+      ctx.strokeStyle = golden ? 'rgba(255,215,0,.9)' : 'rgba(255,90,82,.85)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.ellipse(X0, Y0, 1.3 * this.cam.zoom * pulse, 1.3 * this.cam.zoom * ISO_TILT * pulse, 0, 0, TAU);
       ctx.stroke();
-      ctx.fillStyle = '#ff5a52';
+      ctx.fillStyle = col;
       ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 3;
       ctx.font = '800 20px system-ui,sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const iy = this.sy(v.x, v.y, cabTop + 1.6 + Math.sin(t * 3) * .15);
-      ctx.strokeText('!', X0, iy);
-      ctx.fillText('!', X0, iy);
+      const icon = golden ? '$' : '!';
+      ctx.strokeText(icon, X0, iy);
+      ctx.fillText(icon, X0, iy);
       ctx.restore();
     }
   },
@@ -855,7 +858,7 @@ const Render = {
       const cp = m.checkpoints[m.idx];
       tx = cp.x; ty = cp.y; col = '#3ddc84';
     } else if (m && m.type === 'bounty') {
-      tx = bountyTarget.x; ty = bountyTarget.y; col = '#ff5a52';
+      tx = bountyTarget.x; ty = bountyTarget.y; col = m.golden ? '#ffd700' : '#ff5a52';
     } else if (m) {
       tx = m.phase === 'pickup' ? m.ped.x : m.dropX;
       ty = m.phase === 'pickup' ? m.ped.y : m.dropY;
@@ -889,7 +892,8 @@ const Render = {
       label = 'ZÁVOD ' + (m.idx + 1) + '/' + m.checkpoints.length + ' · ' + Math.round(d) + ' m · ' + Math.max(0, timeLeft | 0) + ' s';
     } else if (m && m.type === 'bounty') {
       timeLeft = m.timeLeft;
-      label = (m.targets.length > 1 ? 'BOUNTY ' + m.targets.length + '× · ' : 'BOUNTY · ')
+      const name = m.golden ? 'ZLATÝ BOUNTY' : 'BOUNTY';
+      label = (m.targets.length > 1 ? name + ' ' + m.targets.length + '× · ' : name + ' · ')
         + Math.round(d) + ' m · ' + Math.max(0, timeLeft | 0) + ' s';
     } else if (m) {
       timeLeft = m.phase === 'pickup' ? m.waitT : m.timeLeft;
@@ -983,7 +987,7 @@ const Render = {
     }
     const tp = this.missionBlipPos();
     if (tp) {
-      g.fillStyle = Game.mission.type === 'bounty' ? '#ff5a52'
+      g.fillStyle = Game.mission.type === 'bounty' ? (Game.mission.golden ? '#ffd700' : '#ff5a52')
         : Game.mission.type === 'fare' && Game.mission.phase === 'pickup' ? '#ffd166' : '#3ddc84';
       g.beginPath(); g.arc(mx(tp.x), my(tp.y), 4, 0, TAU); g.fill();
     }

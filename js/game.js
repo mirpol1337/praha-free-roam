@@ -12,7 +12,7 @@ const Game = {
   vehicles: [], peds: [], bullets: [], particles: [], pickups: [], decals: [], floatTexts: [],
   toastT: 0, hudT: 0, downT: 0, downKind: '',
   damageFlash: 0, userZoom: 1,
-  mission: null, missionCd: 25, missionStreak: 0, missionsCompleted: 0,
+  mission: null, missionCd: 25, missionStreak: 0, bestStreak: 0, missionsCompleted: 0,
   raceGate: null, raceCd: 55,
   bountyCd: 65,
   _buf: [],
@@ -74,6 +74,7 @@ const Game = {
       document.getElementById('pause-stats').textContent =
         p.money.toLocaleString('cs-CZ') + ' Kč · zakázky ' + this.missionsCompleted +
         (this.missionStreak > 1 ? ' (série ' + this.missionStreak + '×)' : '') +
+        (this.bestStreak > 1 ? ' · nej. série ' + this.bestStreak + '×' : '') +
         ' · zabití ' + p.kills;
     }
   },
@@ -543,10 +544,11 @@ const Game = {
         const t = m.targets[i];
         if (!t.dead) continue;
         if (this.time - t.blame < 8) {
-          const amount = 180 + Math.round(Math.random() * 220);
+          const col = m.golden ? '#ffd700' : '#ff5a52';
+          const amount = Math.round((180 + Math.round(Math.random() * 220)) * (m.golden ? 2.2 : 1));
           m.earned += amount;
-          this.missionBurst(t.x, t.y, '#ff5a52', true);
-          this.floatText(t.x, t.y, '+' + amount + ' Kč', '#ff5a52');
+          this.missionBurst(t.x, t.y, col, true);
+          this.floatText(t.x, t.y, '+' + amount + ' Kč', col);
         } else t.bounty = false;
         m.targets.splice(i, 1);
       }
@@ -661,11 +663,16 @@ const Game = {
     }
     const n = Math.min(cands.length, 1 + ((Math.random() * 3) | 0));   // 1–3 targets: solo or a wave
     const targets = cands.slice(0, n);
+    const golden = Math.random() < .12;                                // rare jackpot payout
     for (const t of targets) t.bounty = true;
-    this.mission = { type: 'bounty', targets, timeLeft: 45 + (n - 1) * 20, earned: 0 };
-    this.toast(n > 1
-      ? 'BOUNTY VLNA: ' + n + ' aut — znič je, než utečou!'
-      : 'BOUNTY: ' + targets[0].def.name + ' — znič ho, než uteče!', 2.4);
+    this.mission = { type: 'bounty', targets, timeLeft: 45 + (n - 1) * 20, earned: 0, golden };
+    if (golden) {
+      this.toast('ZLATÝ BOUNTY! ' + (n > 1 ? n + ' aut' : targets[0].def.name) + ' — velká odměna, znič je rychle!', 2.6);
+    } else {
+      this.toast(n > 1
+        ? 'BOUNTY VLNA: ' + n + ' aut — znič je, než utečou!'
+        : 'BOUNTY: ' + targets[0].def.name + ' — znič ho, než uteče!', 2.4);
+    }
   },
 
   completeBounty() {
@@ -716,6 +723,7 @@ const Game = {
   payoutMission(base) {
     this.missionStreak++;
     this.missionsCompleted++;
+    if (this.missionStreak > this.bestStreak) this.bestStreak = this.missionStreak;
     const bonus = Math.min(.5, (this.missionStreak - 1) * .08);
     const amount = Math.round(base * (1 + bonus));
     this.player.money += amount;
