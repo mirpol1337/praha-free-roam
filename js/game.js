@@ -12,6 +12,7 @@ const Game = {
   vehicles: [], peds: [], bullets: [], particles: [], pickups: [], decals: [],
   toastT: 0, hudT: 0, downT: 0, downKind: '',
   damageFlash: 0, userZoom: 1,
+  mission: null, missionCd: 25,
   _buf: [],
 
   /* ── boot ──────────────────────────────────────────────────────────── */
@@ -57,7 +58,7 @@ const Game = {
 
   startGame() {
     this.setState('playing');
-    this.toast('Petrbokova, Velká Ohrada\nFree roam — jeď kam chceš.', 3.4);
+    this.toast('Petrbokova, Velká Ohrada\nFree roam — jeď kam chceš.\nNebo si přivydělej — vyzvedni zákazníka na fáru.', 4);
   },
 
   setState(s) {
@@ -124,6 +125,7 @@ const Game = {
     this.updateWanted(dt);
     this.updateParticles(dt);
     this.manageSpawns(dt);
+    this.updateMissions(dt);
     this.updateCamera(dt);
 
     if (this.damageFlash > 0) this.damageFlash -= dt;
@@ -503,8 +505,72 @@ const Game = {
     if (pos) this.peds.push(new Ped(pos.x, pos.y, 'cop'));
   },
 
+  /* ── missions: taxi fares ──────────────────────────────────────────── */
+  updateMissions(dt) {
+    if (this.state !== 'playing') return;
+    const m = this.mission;
+    if (!m) {
+      this.missionCd -= dt;
+      if (this.missionCd <= 0) { this.missionCd = 45 + Math.random() * 25; this.offerFare(); }
+      return;
+    }
+    const p = this.player;
+    if (m.phase === 'pickup') {
+      m.waitT -= dt;
+      if (m.waitT <= 0) { this.failMission('Zákazník to vzdal a odešel'); return; }
+      if (p.vehicle && dist2(p.vehicle.x, p.vehicle.y, m.ped.x, m.ped.y) < 16) this.pickUpFare();
+    } else {
+      if (!p.vehicle) { this.failMission('Vystoupil jsi z auta, zákazník odešel'); return; }
+      m.timeLeft -= dt;
+      if (m.timeLeft <= 0) { this.failMission('Nestihl jsi to včas'); return; }
+      if (dist2(p.vehicle.x, p.vehicle.y, m.dropX, m.dropY) < 25) this.completeFare();
+    }
+  },
+
+  offerFare() {
+    const n = this.ringNode();
+    if (!n) return;
+    let x = n.x, y = n.y;
+    for (let i = 0; i < 10 && World.isSolid(x, y); i++) { x += 1.5; y += 1.5; }
+    if (World.isSolid(x, y)) return;
+    const ped = new Ped(x, y, 'fare');
+    this.peds.push(ped);
+    this.mission = { type: 'fare', phase: 'pickup', ped, waitT: 45 };
+    this.toast('Volá zákazník — najdi ho a nastup do auta', 2.4);
+  },
+
+  pickUpFare() {
+    const m = this.mission;
+    this.peds = this.peds.filter(pd => pd !== m.ped);
+    const dn = this.ringNode();
+    if (!dn) { this.failMission(); return; }
+    const d = dist(this.player.vehicle.x, this.player.vehicle.y, dn.x, dn.y);
+    m.dropX = dn.x; m.dropY = dn.y;
+    m.reward = Math.round(100 + d * 2.4);
+    m.timeLeft = 15 + d * .14;
+    m.phase = 'dropoff';
+    this.toast('Vez zákazníka na ' + streetNameAt(dn.x, dn.y) + '\n+' + m.reward + ' Kč', 2.6);
+  },
+
+  completeFare() {
+    const m = this.mission;
+    this.player.money += m.reward;
+    this.toast('Fára doručena — +' + m.reward + ' Kč', 1.8);
+    this.mission = null;
+    this.missionCd = 12 + Math.random() * 14;
+  },
+
+  failMission(msg) {
+    const m = this.mission;
+    if (m && m.ped && !m.ped.dead) this.peds = this.peds.filter(pd => pd !== m.ped);
+    this.mission = null;
+    this.missionCd = 20 + Math.random() * 15;
+    if (msg) this.toast(msg, 1.8);
+  },
+
   /* ── down & out ────────────────────────────────────────────────────── */
   onPedKilled(pd, byPlayer) {
+    if (this.mission && pd === this.mission.ped) this.failMission('Zákazník je mrtvý');
     if (!byPlayer) return;                       // AI traffic accidents aren't on you
     this.player.kills++;
     this.crime(pd.kind === 'cop' ? 4 : 2, pd.kind === 'cop' ? 'Zabil jsi policistu!' : null);
@@ -691,6 +757,7 @@ const Game = {
     });
     this.peds = this.peds.filter(pd => {
       if (pd.dead && pd.deadT > 22) return false;
+      if (this.mission && pd === this.mission.ped) return true;
       return dist2(pd.x, pd.y, x, y) < DESPAWN * DESPAWN;
     });
     this.pickups = this.pickups.filter(pk => !(pk.dropped && dist2(pk.x, pk.y, x, y) > DESPAWN * DESPAWN));

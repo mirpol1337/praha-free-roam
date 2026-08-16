@@ -88,10 +88,12 @@ const Render = {
     this.drawParticles();
     this.drawNight();
     this.drawLabels();
+    this.drawMissionTarget();
     this.drawOverlayFx();
 
     ctx.restore();
     this.drawMinimap();
+    this.drawMissionHud();
   },
 
   /** Apply the world→screen matrix so plain world coordinates can be drawn. */
@@ -449,6 +451,14 @@ const Render = {
       ctx.closePath(); ctx.fill();
       ctx.restore();
     }
+
+    // passenger aboard — a small bobbing marker over the roof
+    if (v.driver === 'player' && Game.mission && Game.mission.phase === 'dropoff') {
+      const X = this.sx(v.x, v.y), Y = this.sy(v.x, v.y, cabTop + 1.1 + Math.sin(Game.time * 3) * .15);
+      ctx.fillStyle = '#ffd166';
+      ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(X, Y, 3.5, 0, TAU); ctx.fill(); ctx.stroke();
+    }
   },
 
   /* ── people ────────────────────────────────────────────────────────── */
@@ -513,6 +523,25 @@ const Render = {
       const X = this.sx(p.x, p.y), Y = this.sy(p.x, p.y, 1.8);
       ctx.fillRect(X - .28 * this.cam.zoom, Y - .12 * this.cam.zoom,
         .56 * this.cam.zoom, .22 * this.cam.zoom);
+    }
+    if (p.kind === 'fare' && !p.dead) {
+      const ctx = this.ctx, z = this.cam.zoom, t = Game.time;
+      const X = this.sx(p.x, p.y), Y = this.sy(p.x, p.y, 0);
+      const pulse = 1 + Math.sin(t * 4) * .15;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,209,102,.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(X, Y, 1.1 * z * pulse, 1.1 * z * ISO_TILT * pulse, 0, 0, TAU);
+      ctx.stroke();
+      ctx.fillStyle = '#ffd166';
+      ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 3;
+      ctx.font = '800 20px system-ui,sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const iy = this.sy(p.x, p.y, 2.3 + Math.sin(t * 3) * .15);
+      ctx.strokeText('?', X, iy);
+      ctx.fillText('?', X, iy);
+      ctx.restore();
     }
   },
 
@@ -663,6 +692,76 @@ const Render = {
       }
       ctx.fillText(l.text, X, Y);
     }
+    ctx.restore();
+  },
+
+  /* ── mission markers ───────────────────────────────────────────────── */
+  drawMissionTarget() {
+    const m = Game.mission;
+    if (!m || m.phase !== 'dropoff') return;
+    const ctx = this.ctx, t = Game.time;
+
+    this.setWorldTransform(0);
+    const r = 2.2 + Math.sin(t * 3) * .3;
+    ctx.save();
+    ctx.strokeStyle = '#3ddc84';
+    ctx.lineWidth = .3;
+    ctx.beginPath(); ctx.arc(m.dropX, m.dropY, r, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(61,220,132,.5)';
+    ctx.lineWidth = .18;
+    ctx.setLineDash([.6, .5]);
+    ctx.beginPath(); ctx.arc(m.dropX, m.dropY, r * 1.6, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    this.clearWorldTransform();
+
+    const X = this.sx(m.dropX, m.dropY);
+    const Y0 = this.sy(m.dropX, m.dropY, 0);
+    const Y1 = this.sy(m.dropX, m.dropY, 14 + Math.sin(t * 2) * 1.5);
+    const g = ctx.createLinearGradient(X, Y1, X, Y0);
+    g.addColorStop(0, 'rgba(61,220,132,0)');
+    g.addColorStop(1, 'rgba(61,220,132,.8)');
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(X, Y0); ctx.lineTo(X, Y1); ctx.stroke();
+  },
+
+  drawMissionHud() {
+    const m = Game.mission;
+    if (!m || Game.state !== 'playing') return;
+    const ctx = this.ctx;
+    const p = Game.player;
+    const px = p.vehicle ? p.vehicle.x : p.x, py = p.vehicle ? p.vehicle.y : p.y;
+    const tx = m.phase === 'pickup' ? m.ped.x : m.dropX;
+    const ty = m.phase === 'pickup' ? m.ped.y : m.dropY;
+    const dx = this.sx(tx, ty) - this.w / 2;
+    const dy = this.sy(tx, ty, 0) - this.h / 2;
+    const ang = Math.atan2(dy, dx);
+    const R = Math.min(this.w, this.h) * .38;
+    const col = m.phase === 'pickup' ? '#ffd166' : '#3ddc84';
+
+    if (Math.hypot(dx, dy) > R) {
+      const cx = this.w / 2 + Math.cos(ang) * R, cy = this.h / 2 + Math.sin(ang) * R;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(14, 0); ctx.lineTo(-8, -9); ctx.lineTo(-8, 9); ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.restore();
+    }
+
+    const d = dist(px, py, tx, ty);
+    const label = (m.phase === 'pickup' ? 'ZÁKAZNÍK · ' : 'CÍL · ') + Math.round(d) + ' m'
+      + (m.phase === 'dropoff' ? '  ·  ' + Math.max(0, m.timeLeft | 0) + ' s' : '');
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = '700 13px system-ui,sans-serif';
+    ctx.fillStyle = col;
+    ctx.shadowColor = '#000'; ctx.shadowBlur = 6;
+    ctx.fillText(label, this.w / 2, this.h - 96);
     ctx.restore();
   },
 

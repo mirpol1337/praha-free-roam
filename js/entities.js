@@ -166,7 +166,7 @@ class Ped {
     this.tx = x; this.ty = y;
     this.think = Math.random() * 2;
     this.dead = false; this.deadT = 0;
-    this.shirt = this.kind === 'cop' ? '#1f3a5f' : pick(Math.random, PED_SHIRTS);
+    this.shirt = this.kind === 'cop' ? '#1f3a5f' : this.kind === 'fare' ? '#ffd166' : pick(Math.random, PED_SHIRTS);
     this.pants = this.kind === 'cop' ? '#20242e' : pick(Math.random, PED_PANTS);
     this.skin = pick(Math.random, PED_SKIN);
     this.walk = Math.random() * TAU;
@@ -202,6 +202,7 @@ class Ped {
 
   update(dt) {
     if (this.dead) { this.deadT += dt; return; }
+    if (this.kind === 'fare') { this.speed = 0; return; }     // waits in place for a pickup
     const p = Game.player;
     const px = p.vehicle ? p.vehicle.x : p.x, py = p.vehicle ? p.vehicle.y : p.y;
     const dp = dist(this.x, this.y, px, py);
